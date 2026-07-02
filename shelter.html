@@ -84,6 +84,14 @@
        One transformed container: background + character + world-anchored
        prompts. JS writes translate3d+scale DIRECTLY to #droneWorld.style
        every frame (no CSS transition, no documentElement CSS vars). */
+    /* Lens layer: must NOT clip (the filter samples the world's overscan
+       bleed at the rim); #scene clips after the filter is applied. */
+    .lens-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+
     .drone-world {
       position: absolute;
       left: 0;
@@ -938,7 +946,10 @@
 <body>
   <main class="shelter-shell">
     <section id="scene" class="scene" aria-label="Guardian drone viewfinder">
-      <!-- WORLD: single transformed container; JS drives its transform per frame. -->
+      <!-- WORLD: single transformed container; JS drives its transform per frame.
+           #lensLayer is a non-clipping wrapper that carries the screen-space lens
+           filter, so distortion is fixed to the viewfinder, not the image. -->
+      <div id="lensLayer" class="lens-layer" aria-hidden="false">
       <div id="droneWorld" class="drone-world" aria-hidden="false">
         <img id="droneWorldBg" class="drone-world-bg" alt="" decoding="async">
         <div id="characterLayer" class="drone-character" role="button" aria-label="TYPE-07A">
@@ -949,6 +960,7 @@
         </div>
         <button id="talkPrompt" class="world-prompt" type="button">[E] 말 걸기</button>
         <button id="benchPrompt" class="world-prompt" type="button">[E] 정비</button>
+      </div>
       </div>
 
       <!-- CCTV texture: screen-fixed, above world, below chrome. -->
@@ -1235,6 +1247,24 @@
     const SHELTER_SEEN_KEY = "sp.shelterSeen";
     const TARGET_REACHED_KEY_PREFIX = "sp.shelterTargetReached.";
     const WORLD_OVERSCAN = 1.6;          // bg displayed at ~160% of viewport
+    // Prototype lens. Modes (?lens=):
+    //   "screen" (default) — SVG displacement filter on #lensLayer: barrel is
+    //     fixed to the viewfinder like a real lens (matches the CCTV reference;
+    //     chrome text stays straight). Re-rasterizes the world layer per frame.
+    //   "baked" — one-time canvas warp of the bg image (zero per-frame cost,
+    //     but the curvature lives on the image, mostly outside the overscan).
+    //   "off" — no distortion.
+    // Final art ships with mild fisheye baked in per SHELTER_DRONECAM_UX_PLAN.md
+    // §6; revisit modes when that lands.
+    const LENS = Object.freeze({
+      mode: (() => {
+        const raw = new URLSearchParams(window.location.search).get("lens");
+        return raw === "off" || raw === "baked" ? raw : "screen";
+      })(),
+      screenScalePx: 64,                 // max rim displacement = scale/2 px
+      rimStrength: 0.16,                 // baked-mode rim compression
+      stripPx: 8
+    });
     const PAN_CENTER_MARGIN = 0.175;     // only the central ~65% can be centered
     const ZOOM_MIN = 1.0;
     const ZOOM_MAX = 1.6;
@@ -2709,9 +2739,108 @@
       }, SHELTER_ARRIVAL.holdMs);
     }
 
+    // Screen-space lens: builds a radial displacement map (R = x-shift,
+    // G = y-shift around 0.5) and applies it to #lensLayer via an inline SVG
+    // feDisplacementMap. Distortion stays fixed to the viewfinder frame while
+    // the world pans underneath — real lens behavior, like the CCTV reference.
+    function setupLensFilter() {
+      const lensLayer = document.getElementById("lensLayer");
+      document.documentElement.dataset.lensWarp = LENS.mode;
+      if (LENS.mode !== "screen" || !lensLayer) return;
+      try {
+        const mw = 512;
+        const mh = 288;
+        const mapCanvas = document.createElement("canvas");
+        mapCanvas.width = mw;
+        mapCanvas.height = mh;
+        const ctx = mapCanvas.getContext("2d");
+        const data = ctx.createImageData(mw, mh);
+        for (let y = 0; y < mh; y += 1) {
+          const ny = (y / (mh - 1)) * 2 - 1;
+          for (let x = 0; x < mw; x += 1) {
+            const nx = (x / (mw - 1)) * 2 - 1;
+            const r2 = (nx * nx + ny * ny) / 2; // 0 center -> 1 corners
+            const i = (y * mw + x) * 4;
+            data.data[i] = Math.round(255 * (0.5 + 0.5 * nx * r2));
+            data.data[i + 1] = Math.round(255 * (0.5 + 0.5 * ny * r2));
+            data.data[i + 2] = 128;
+            data.data[i + 3] = 255;
+          }
+        }
+        ctx.putImageData(data, 0, 0);
+
+        const SVG_NS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(SVG_NS, "svg");
+        svg.setAttribute("width", "0");
+        svg.setAttribute("height", "0");
+        svg.setAttribute("aria-hidden", "true");
+        svg.style.position = "absolute";
+        const filter = document.createElementNS(SVG_NS, "filter");
+        filter.setAttribute("id", "lensScreenWarp");
+        filter.setAttribute("color-interpolation-filters", "sRGB");
+        const feImage = document.createElementNS(SVG_NS, "feImage");
+        feImage.setAttribute("href", mapCanvas.toDataURL("image/png"));
+        feImage.setAttribute("x", "-10%");
+        feImage.setAttribute("y", "-10%");
+        feImage.setAttribute("width", "120%");
+        feImage.setAttribute("height", "120%");
+        feImage.setAttribute("preserveAspectRatio", "none");
+        feImage.setAttribute("result", "lensMap");
+        const feDisp = document.createElementNS(SVG_NS, "feDisplacementMap");
+        feDisp.setAttribute("in", "SourceGraphic");
+        feDisp.setAttribute("in2", "lensMap");
+        feDisp.setAttribute("scale", String(LENS.screenScalePx));
+        feDisp.setAttribute("xChannelSelector", "R");
+        feDisp.setAttribute("yChannelSelector", "G");
+        filter.append(feImage, feDisp);
+        svg.append(filter);
+        document.body.append(svg);
+        lensLayer.style.filter = "url(#lensScreenWarp)";
+      } catch (err) {
+        document.documentElement.dataset.lensWarp = "unavailable";
+      }
+    }
+
+    // Separable two-pass strip warp: dest strips sample a taller/wider source
+    // region toward the rim, so straight lines bow away from center (barrel).
+    // Approximation of a radial lens, good enough until the art bakes it in.
+    function barrelWarpImage(img) {
+      try {
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        if (!w || !h) return null;
+        const pass = (source, alongX) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return null;
+          const len = alongX ? w : h;
+          const span = alongX ? h : w;
+          for (let p = 0; p < len; p += LENS.stripPx) {
+            const strip = Math.min(LENS.stripPx, len - p);
+            const c = ((p + strip / 2) / len) * 2 - 1;
+            const f = 1 + LENS.rimStrength * c * c * c * c;
+            const srcSpan = Math.min(span, span * f);
+            const srcOff = Math.max(0, (span - srcSpan) / 2);
+            if (alongX) {
+              ctx.drawImage(source, p, srcOff, strip, srcSpan, p, 0, strip, span);
+            } else {
+              ctx.drawImage(source, srcOff, p, srcSpan, strip, 0, p, span, strip);
+            }
+          }
+          return canvas;
+        };
+        const first = pass(img, true);
+        return first ? pass(first, false) : null;
+      } catch (err) {
+        return null;
+      }
+    }
+
     function setupShelterBackground() {
       if (droneWorldBg) {
-        droneWorldBg.onload = () => {
+        const finalizeBackgroundLoad = () => {
           if (droneWorldBg.naturalWidth > 0 && droneWorldBg.naturalHeight > 0) {
             world.aspect = droneWorldBg.naturalWidth / droneWorldBg.naturalHeight;
           }
@@ -2719,6 +2848,29 @@
           layoutWorld();
           document.documentElement.dataset.shelterBackground = "asset:shelter_bg.png";
           document.documentElement.dataset.assetFallback = "asset:shelter_bg.png";
+        };
+        droneWorldBg.onload = () => {
+          if (LENS.mode === "baked" && droneWorldBg.dataset.lensWarped !== "true") {
+            const warped = barrelWarpImage(droneWorldBg);
+            if (warped) {
+              droneWorldBg.dataset.lensWarped = "true";
+              document.documentElement.dataset.lensWarp = "on";
+              try {
+                warped.toBlob((blob) => {
+                  if (blob) {
+                    droneWorldBg.src = URL.createObjectURL(blob); // onload re-fires into finalize
+                  } else {
+                    finalizeBackgroundLoad();
+                  }
+                }, "image/png");
+                return;
+              } catch (err) {
+                // tainted canvas or encode failure — fall through unwarped
+              }
+            }
+            document.documentElement.dataset.lensWarp = "unavailable";
+          }
+          finalizeBackgroundLoad();
         };
         droneWorldBg.onerror = () => {
           droneWorldBg.hidden = true;
@@ -3457,6 +3609,7 @@
     // ── BOOT ─────────────────────────────────────────────────────
     resetMetaFromUrl();
     layoutWorld();
+    setupLensFilter();
     setupShelterBackground();
     applyArrivalFade();
     syncSaveDrivenVisuals();
