@@ -11,26 +11,16 @@
       --ink: #ece9df;
       --ink-dim: rgba(236, 233, 223, 0.58);
       --ink-faint: rgba(236, 233, 223, 0.24);
-      --warm: #e8b66b;
+      /* AMBER EXCLUSIVITY: #e8b66b is reserved for the GO button ONLY. */
+      --amber: #e8b66b;
+      /* Cool telemetry accent for every other highlight (markers, prompts, panel). */
+      --cool: #9fd4dd;
+      --cool-dim: rgba(159, 212, 221, 0.62);
+      --cool-faint: rgba(159, 212, 221, 0.26);
       --green: #8fae7a;
       --panel-bg: rgba(16, 14, 12, 0.84);
       --panel-line: rgba(236, 233, 223, 0.18);
       --sanity-light: 1;
-      --room-drift-x: 0px;
-      --room-drift-y: 0px;
-      --near-drift-x: 0px;
-      --near-drift-y: 0px;
-      --zone-bg-opacity: 1;
-      --zone-bg-scale: 1;
-      --zone-transition-opacity: 0;
-      --zone-transition-scale: 1.08;
-      --drone-x: 0px;
-      --drone-y: 0px;
-      --drone-scale: 1;
-      --child-x: 53%;
-      --child-y: 47%;
-      --child-gaze-x: 0px;
-      --child-gaze-y: 0px;
     }
 
     html,
@@ -49,8 +39,8 @@
       display: grid;
       place-items: center;
       background:
-        radial-gradient(circle at 70% 24%, rgba(232, 182, 107, calc(0.12 * var(--sanity-light))), transparent 34%),
-        linear-gradient(180deg, #11110f 0%, #080807 100%);
+        radial-gradient(circle at 70% 24%, rgba(168, 186, 190, calc(0.08 * var(--sanity-light))), transparent 34%),
+        linear-gradient(180deg, #10110f 0%, #080807 100%);
       color: var(--ink);
     }
 
@@ -62,7 +52,7 @@
       pointer-events: none;
       opacity: 0;
       background:
-        radial-gradient(circle at 45% 48%, rgba(248, 228, 176, 0.1), transparent 34%),
+        radial-gradient(circle at 45% 48%, rgba(200, 218, 222, 0.08), transparent 34%),
         radial-gradient(circle at 50% 50%, transparent 0 52%, rgba(0, 0, 0, 0.24) 78%, rgba(0, 0, 0, 0.56) 100%);
       transition: opacity 900ms ease;
     }
@@ -80,851 +70,420 @@
       overflow: hidden;
       background: #11100e;
       isolation: isolate;
-      cursor: crosshair;
-    }
-
-    .scene::before,
-    .scene::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-    }
-
-    .scene::before {
-      z-index: 6;
-      background:
-        radial-gradient(circle at 50% 47%, transparent 0 48%, rgba(18, 15, 12, 0.18) 70%, rgba(4, 3, 3, 0.5) 100%),
-        linear-gradient(90deg, rgba(0, 0, 0, 0.18), transparent 16%, transparent 84%, rgba(0, 0, 0, 0.2));
-      mix-blend-mode: multiply;
-    }
-
-    .scene::after {
-      z-index: 6;
-      background:
-        radial-gradient(ellipse at 50% 47%, transparent 0 58%, rgba(180, 218, 198, 0.035) 76%, rgba(0, 0, 0, 0.16) 100%);
-      backdrop-filter: blur(0.7px);
-      mask-image: radial-gradient(circle at 50% 47%, transparent 0 55%, #000 76%);
-    }
-
-    .bg-layer {
-      position: absolute;
-      inset: 0;
-      overflow: hidden;
-      transform: translate3d(var(--room-drift-x), var(--room-drift-y), 0) scale(1.018);
-      transition: transform 520ms ease-out;
-      background:
-        linear-gradient(180deg, rgba(43, 41, 35, 0.78) 0%, rgba(22, 20, 17, 0.92) 100%),
-        radial-gradient(circle at 76% 30%, rgba(232, 182, 107, 0.22), transparent 28%),
-        radial-gradient(circle at 22% 68%, rgba(107, 139, 100, 0.18), transparent 26%);
-    }
-
-    .shelter-bg-image {
-      position: absolute;
-      inset: 0;
-      z-index: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center center;
-      opacity: var(--zone-bg-opacity);
-      transform: scale(var(--zone-bg-scale));
-      transition: opacity 120ms linear, transform 120ms ease-out;
-      user-select: none;
-      -webkit-user-drag: none;
-    }
-
-    .zone-placeholder,
-    .zone-transition-layer {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      overflow: hidden;
-    }
-
-    .zone-placeholder {
-      z-index: 0;
-      display: grid;
-      place-items: center;
-      opacity: 0;
-      transition: opacity 160ms linear, transform 160ms ease-out;
-      transform: scale(var(--zone-bg-scale));
-      background:
-        linear-gradient(120deg, rgba(232, 182, 107, 0.08), transparent 42%),
-        radial-gradient(circle at 50% 42%, rgba(143, 174, 122, 0.14), transparent 34%),
-        repeating-linear-gradient(90deg, rgba(236, 233, 223, 0.035) 0 1px, transparent 1px 72px),
-        repeating-linear-gradient(0deg, rgba(236, 233, 223, 0.03) 0 1px, transparent 1px 72px),
-        linear-gradient(180deg, #191a15 0%, #0f0e0c 100%);
-    }
-
-    .zone-placeholder.is-active {
-      opacity: var(--zone-bg-opacity);
-    }
-
-    .zone-placeholder-card {
-      display: grid;
-      gap: 12px;
-      place-items: center;
-      width: min(520px, calc(100vw - 48px));
-      padding: 32px 24px;
-      border: 1px solid rgba(236, 233, 223, 0.14);
-      background: rgba(10, 9, 8, 0.36);
-      color: rgba(236, 233, 223, 0.62);
-      text-align: center;
-      box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.18);
-    }
-
-    .zone-placeholder-title {
-      font-size: clamp(20px, 3.2vw, 42px);
-      color: rgba(236, 233, 223, 0.78);
-      letter-spacing: 0;
-    }
-
-    .zone-placeholder-subtitle {
-      font-size: 12px;
-      color: rgba(236, 233, 223, 0.42);
-    }
-
-    .zone-transition-layer {
-      z-index: 2;
-      opacity: var(--zone-transition-opacity);
-      transform: scale(var(--zone-transition-scale));
-      transform-origin: center center;
-      transition: none;
-    }
-
-    .zone-transition-image {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center center;
-      opacity: 0;
-      user-select: none;
-      -webkit-user-drag: none;
-    }
-
-    .zone-transition-layer.has-image .zone-transition-image {
-      opacity: 1;
-    }
-
-    .zone-transition-placeholder {
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      opacity: 0;
-      background:
-        linear-gradient(120deg, rgba(232, 182, 107, 0.1), transparent 44%),
-        radial-gradient(circle at 50% 42%, rgba(143, 174, 122, 0.14), transparent 34%),
-        repeating-linear-gradient(90deg, rgba(236, 233, 223, 0.035) 0 1px, transparent 1px 72px),
-        repeating-linear-gradient(0deg, rgba(236, 233, 223, 0.03) 0 1px, transparent 1px 72px),
-        linear-gradient(180deg, #191a15 0%, #0f0e0c 100%);
-    }
-
-    .zone-transition-layer.has-placeholder .zone-transition-placeholder {
-      opacity: 1;
-    }
-
-    .room-sketch {
-      position: absolute;
-      inset: 0;
-      z-index: 3;
-      pointer-events: none;
-      opacity: 0.68;
-    }
-
-    .room-sketch::after {
-      content: "";
-      position: absolute;
-      left: 34%;
-      top: -8%;
-      width: 34%;
-      height: 88%;
-      pointer-events: none;
-      background: linear-gradient(104deg, rgba(248, 238, 220, 0.22), rgba(184, 237, 225, 0.08) 42%, transparent 70%);
-      mix-blend-mode: screen;
-      opacity: 0.2;
-      filter: blur(10px);
-      transform-origin: top center;
-      animation: lightShaft 12s ease-in-out infinite alternate;
-    }
-
-    .window-glow {
-      position: absolute;
-      left: 30%;
-      top: 13%;
-      width: 42%;
-      height: 52%;
-      border: 0;
-      background: transparent;
-      box-shadow: 0 0 80px rgba(184, 237, 225, calc(0.12 * var(--sanity-light)));
-      overflow: hidden;
-    }
-
-    .water-shimmer {
-      position: absolute;
-      inset: 58% -10% 2%;
-      background:
-        repeating-linear-gradient(0deg, rgba(236, 247, 245, 0.2) 0 1px, transparent 1px 11px),
-        linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
-      opacity: 0.18;
-      transform: skewX(-9deg);
-      animation: waterShimmer 8.6s ease-in-out infinite alternate;
-    }
-
-    .floor {
-      display: none;
-    }
-
-    .soft-dust {
-      position: absolute;
-      inset: 0;
-      background:
-        radial-gradient(circle at 18% 30%, rgba(143, 174, 122, 0.08), transparent 18%),
-        radial-gradient(circle at 50% 72%, rgba(232, 182, 107, 0.07), transparent 28%),
-        radial-gradient(circle at 75% 65%, rgba(236, 233, 223, 0.04), transparent 24%);
-      mix-blend-mode: screen;
-    }
-
-    .room-life {
-      position: absolute;
-      inset: 0;
-      z-index: 4;
-      pointer-events: none;
-      transform: translate3d(var(--near-drift-x), var(--near-drift-y), 0);
-      transition: transform 520ms ease-out, opacity 420ms ease;
-    }
-
-    .room-life.is-zone-muted {
-      opacity: 0;
-    }
-
-    .hanging-bulb {
-      position: absolute;
-      left: 48%;
-      top: 5%;
-      width: 1px;
-      height: 21%;
-      transform-origin: top center;
-      background: rgba(236, 233, 223, 0.22);
-      animation: bulbSway 7.8s ease-in-out infinite;
-    }
-
-    .hanging-bulb::after {
-      content: "";
-      position: absolute;
-      left: -8px;
-      bottom: -12px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: rgba(248, 228, 176, 0.52);
-      box-shadow: 0 0 34px rgba(232, 182, 107, 0.32), 0 0 90px rgba(232, 182, 107, 0.16);
-      animation: bulbFlicker 5.4s linear infinite;
-    }
-
-    .laundry-line {
-      position: absolute;
-      left: 61%;
-      top: 19%;
-      width: 19%;
-      height: 1px;
-      background: rgba(236, 233, 223, 0.16);
-      transform: rotate(7deg);
-    }
-
-    .laundry-line span {
-      position: absolute;
-      top: 2px;
-      width: 24px;
-      height: 34px;
-      border-radius: 2px 2px 7px 7px;
-      background: rgba(236, 233, 223, 0.12);
-      transform-origin: top center;
-      animation: laundryDrift 9s ease-in-out infinite;
-    }
-
-    .laundry-line span:nth-child(1) {
-      left: 16%;
-      animation-delay: -1.8s;
-    }
-
-    .laundry-line span:nth-child(2) {
-      left: 42%;
-      height: 42px;
-      animation-delay: -4.1s;
-    }
-
-    .laundry-line span:nth-child(3) {
-      left: 68%;
-      animation-delay: -6.3s;
-    }
-
-    .plant-life {
-      position: absolute;
-      left: 54%;
-      top: 48%;
-      width: 82px;
-      height: 80px;
-    }
-
-    .plant-life::before {
-      content: "";
-      position: absolute;
-      left: 22px;
-      bottom: 0;
-      width: 38px;
-      height: 19px;
-      border-radius: 0 0 12px 12px;
-      background: rgba(70, 52, 36, 0.42);
-    }
-
-    .plant-life span {
-      position: absolute;
-      left: 38px;
-      bottom: 16px;
-      width: 9px;
-      height: 42px;
-      border-radius: 50% 50% 0 50%;
-      background: rgba(143, 174, 122, 0.32);
-      transform-origin: bottom center;
-      animation: leafMove 6.8s ease-in-out infinite;
-    }
-
-    .plant-life span:nth-child(1) {
-      transform: rotate(-34deg);
-      animation-delay: -1.4s;
-    }
-
-    .plant-life span:nth-child(2) {
-      height: 54px;
-      transform: rotate(-9deg);
-      animation-delay: -3.7s;
-    }
-
-    .plant-life span:nth-child(3) {
-      transform: rotate(24deg);
-      animation-delay: -5.2s;
-    }
-
-    .record-terminal-glow {
-      position: absolute;
-      left: 77.5%;
-      top: 42%;
-      width: 4.8%;
-      height: 8.4%;
-      border-radius: 2px;
-      background: rgba(183, 226, 208, 0.12);
-      box-shadow: 0 0 18px rgba(183, 226, 208, 0.18);
-      animation: terminalFlicker 4.2s steps(4, end) infinite;
-    }
-
-    .dust-mote {
-      position: absolute;
-      width: 2px;
-      height: 2px;
-      border-radius: 50%;
-      background: rgba(248, 238, 220, 0.42);
-      box-shadow: 0 0 7px rgba(248, 238, 220, 0.3);
-      opacity: 0.32;
-      animation: dustFloat var(--dust-dur, 12s) linear infinite;
-      animation-delay: var(--dust-delay, 0s);
-    }
-
-    .child-actor {
-      position: absolute;
-      left: var(--child-x);
-      top: var(--child-y);
-      z-index: 6;
-      width: 44px;
-      height: 96px;
-      transform: translate(-50%, -100%);
-      transition: left 3200ms cubic-bezier(0.22, 0.7, 0.22, 1), top 3200ms cubic-bezier(0.22, 0.7, 0.22, 1), filter 360ms ease;
-      filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.34));
-    }
-
-    .child-actor.is-aware {
-      filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.34)) drop-shadow(0 0 18px rgba(248, 228, 176, 0.16));
-    }
-
-    .child-head {
-      position: absolute;
-      left: 50%;
-      top: 7px;
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: rgba(238, 240, 235, 0.84);
-      transform: translateX(-50%) translate(var(--child-gaze-x), var(--child-gaze-y));
-      transition: transform 420ms ease;
-    }
-
-    .child-head::after {
-      content: "";
-      position: absolute;
-      left: 5px;
-      top: 10px;
-      width: 14px;
-      height: 4px;
-      border-radius: 999px;
-      background: rgba(20, 18, 17, 0.32);
-      opacity: 0.7;
-    }
-
-    .child-body {
-      position: absolute;
-      left: 50%;
-      top: 32px;
-      width: 23px;
-      height: 44px;
-      border-radius: 10px 10px 6px 6px;
-      background: rgba(24, 22, 21, 0.58);
-      transform: translateX(-50%);
-      animation: childBreath 3.8s ease-in-out infinite;
-    }
-
-    .child-arm {
-      position: absolute;
-      top: 40px;
-      width: 7px;
-      height: 34px;
-      border-radius: 999px;
-      background: rgba(35, 31, 29, 0.5);
-      transform-origin: top center;
-      animation: childHands 5.6s ease-in-out infinite;
-    }
-
-    .child-arm.left {
-      left: 8px;
-    }
-
-    .child-arm.right {
-      right: 8px;
-      animation-delay: -2.8s;
-    }
-
-    .child-ambient-line {
-      position: absolute;
-      left: 50%;
-      top: -12px;
-      min-width: 150px;
-      transform: translate(-50%, -100%);
-      padding: 7px 10px;
-      border: 1px solid rgba(248, 228, 176, 0.16);
-      background: rgba(10, 8, 7, 0.52);
-      color: rgba(248, 238, 220, 0.78);
-      font: 13px/1.25 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
-      text-align: center;
-      opacity: 0;
-      transition: opacity 620ms ease, transform 620ms ease;
-    }
-
-    .child-ambient-line.is-visible {
-      opacity: 1;
-      transform: translate(-50%, -118%);
-    }
-
-    .drone-reticle {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      z-index: 9;
-      width: 42px;
-      height: 42px;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      pointer-events: none;
-      opacity: 0.24;
-      transition: opacity 300ms ease;
-    }
-
-    .drone-reticle::before,
-    .drone-reticle::after {
-      content: "";
-      position: absolute;
-      inset: 50% auto auto 50%;
-      width: 26px;
-      height: 1px;
-      transform: translate(-50%, -50%);
-      background: rgba(236, 233, 223, 0.28);
-    }
-
-    .drone-reticle::after {
-      width: 1px;
-      height: 26px;
-    }
-
-    .drone-vignette {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background:
-        radial-gradient(circle at 50% 48%, transparent 0 58%, rgba(0, 0, 0, 0.26) 82%, rgba(0, 0, 0, 0.64) 100%),
-        linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 16%, transparent 84%, rgba(0, 0, 0, 0.14));
-      z-index: 5;
-    }
-
-    .hud {
-      position: absolute;
-      left: clamp(18px, 3vw, 38px);
-      top: clamp(18px, 3vw, 34px);
-      display: flex;
-      gap: 16px;
-      align-items: center;
-      z-index: 8;
-      color: rgba(236, 233, 223, 0.64);
-      font-size: 12px;
-      text-shadow: 0 0 12px rgba(0, 0, 0, 0.5);
-      transition: opacity 900ms ease;
-    }
-
-    .hud span {
-      color: rgba(236, 233, 223, 0.38);
-    }
-
-    .sanity-aura {
-      position: absolute;
-      left: 53%;
-      top: 42%;
-      width: 13vmin;
-      height: 13vmin;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(232, 182, 107, calc(0.18 * var(--sanity-light))), transparent 68%);
-      pointer-events: none;
-      z-index: 2;
-    }
-
-    #hotspotLayer {
-      position: absolute;
-      inset: 0;
-      z-index: 7;
-      transition: opacity 900ms ease;
-      transform: translate3d(var(--near-drift-x), var(--near-drift-y), 0);
-    }
-
-    body.is-arriving .hud,
-    body.is-arriving .zone-minimap,
-    body.is-arriving #hotspotLayer {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .hotspot {
-      position: absolute;
-      z-index: 7;
-      border: 1px solid transparent;
-      border-radius: 50%;
-      background: rgba(232, 182, 107, 0);
-      box-shadow: none;
-      cursor: pointer;
-      transform: translate(-50%, -50%);
-      transition: border-color 420ms ease, background 420ms ease, box-shadow 420ms ease, transform 420ms ease;
-    }
-
-    .hotspot::before {
-      content: "";
-      position: absolute;
-      inset: 18%;
-      border-radius: 50%;
-      border: 1px solid rgba(236, 233, 223, 0.08);
-    }
-
-    .hotspot.is-near,
-    .hotspot.is-focused,
-    .hotspot:focus-visible {
-      border-color: rgba(232, 182, 107, 0.46);
-      background: rgba(232, 182, 107, 0.08);
-      box-shadow: 0 0 30px rgba(232, 182, 107, 0.24), inset 0 0 28px rgba(232, 182, 107, 0.08);
-      transform: translate(-50%, -50%) scale(1.035);
-      outline: none;
-    }
-
-    .hotspot.is-zone-hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .zone-minimap {
-      position: absolute;
-      left: clamp(18px, 3vw, 38px);
-      bottom: clamp(18px, 3vw, 34px);
-      z-index: 12;
-      width: clamp(210px, 20vw, 286px);
-      aspect-ratio: 1.42;
-      padding: 8px;
-      border: 1px solid rgba(236, 233, 223, 0.12);
-      background: rgba(8, 7, 6, 0.34);
-      transition: opacity 420ms ease;
-    }
-
-    .floor-plan-layer {
-      position: absolute;
-      inset: 8px;
-      pointer-events: none;
-    }
-
-    .floor-plan-link-layer {
-      position: absolute;
-      inset: 8px;
-      pointer-events: none;
-    }
-
-    .floor-plan-link {
-      position: absolute;
-      height: 1px;
-      background: rgba(143, 174, 122, 0.18);
-      opacity: 0.42;
-      transform-origin: 0 50%;
-      transition: opacity 180ms ease, background 180ms ease, box-shadow 180ms ease;
-    }
-
-    .floor-plan-link.is-active {
-      background: rgba(232, 182, 107, 0.5);
-      box-shadow: 0 0 8px rgba(232, 182, 107, 0.28);
-      opacity: 0.86;
-    }
-
-    .floor-plan-shape {
-      position: absolute;
-      box-sizing: border-box;
-      border: 1px solid rgba(236, 233, 223, 0.14);
-      background: rgba(236, 233, 223, 0.022);
-    }
-
-    .floor-plan-shape.is-wall {
-      border: 2px solid rgba(236, 233, 223, 0.28);
-      background: transparent;
-      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.38);
-    }
-
-    .floor-plan-shape.is-corridor {
-      border-color: rgba(236, 233, 223, 0.18);
-      background: rgba(236, 233, 223, 0.05);
-    }
-
-    .floor-plan-shape.is-utility {
-      border-color: rgba(175, 212, 225, 0.2);
-      background: rgba(155, 205, 220, 0.06);
-    }
-
-    .floor-plan-shape.is-grid {
-      background:
-        linear-gradient(rgba(236, 233, 223, 0.07) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(236, 233, 223, 0.07) 1px, transparent 1px),
-        rgba(236, 233, 223, 0.025);
-      background-size: 8px 8px;
-    }
-
-    .floor-plan-shape.is-elevator::before,
-    .floor-plan-shape.is-elevator::after {
-      content: "";
-      position: absolute;
-      inset: 13% 18%;
-      border-top: 1px solid rgba(236, 233, 223, 0.24);
-      transform: rotate(45deg);
-      transform-origin: center;
-    }
-
-    .floor-plan-shape.is-elevator::after {
-      transform: rotate(-45deg);
-    }
-
-    .floor-plan-shape.is-stairs {
-      background:
-        repeating-linear-gradient(0deg, rgba(236, 233, 223, 0.18) 0 1px, transparent 1px 6px),
-        rgba(236, 233, 223, 0.03);
-    }
-
-    .floor-plan-shape.is-door {
-      border: 0;
-      border-left: 1px solid rgba(236, 233, 223, 0.24);
-      border-bottom: 1px solid rgba(236, 233, 223, 0.18);
-      border-radius: 0 0 0 100%;
-      background: transparent;
-    }
-
-    .floor-plan-shape.is-fixture {
-      border-color: rgba(176, 218, 230, 0.28);
-      border-radius: 999px;
-      background: rgba(176, 218, 230, 0.055);
-    }
-
-    .floor-plan-shape::after {
-      content: attr(data-label);
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      color: rgba(236, 233, 223, 0.24);
-      font: 700 7px/1 Consolas, "D2Coding", monospace;
-      letter-spacing: 0;
-    }
-
-    .zone-map-cell {
-      position: absolute;
-      appearance: none;
-      padding: 0;
-      border: 1px solid rgba(236, 233, 223, 0.14);
-      background: rgba(236, 233, 223, 0.04);
-      opacity: 0.32;
-      cursor: default;
-      transition: opacity 240ms ease, border-color 240ms ease, background 240ms ease, box-shadow 240ms ease;
-    }
-
-    .zone-map-cell[data-zone-id="living"],
-    .zone-map-cell[data-zone-id="kitchen"] {
-      background: rgba(232, 182, 107, 0.12);
-      border-color: rgba(232, 182, 107, 0.2);
-    }
-
-    .zone-map-cell[data-zone-id="bathroom"] {
-      background: rgba(155, 205, 220, 0.12);
-      border-color: rgba(155, 205, 220, 0.24);
-    }
-
-    .zone-map-cell[data-zone-id^="balcony"] {
-      background:
-        linear-gradient(rgba(236, 233, 223, 0.06) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(236, 233, 223, 0.06) 1px, transparent 1px),
-        rgba(236, 233, 223, 0.025);
-      background-size: 8px 8px;
-    }
-
-    .zone-minimap.is-editing {
-      border-color: rgba(232, 182, 107, 0.42);
-      background: rgba(12, 10, 8, 0.58);
-      box-shadow: 0 0 22px rgba(232, 182, 107, 0.1);
-    }
-
-    .zone-layout-tools {
-      position: absolute;
-      left: -1px;
-      bottom: calc(100% + 6px);
-      display: flex;
-      gap: 4px;
-      opacity: 0.72;
-      transition: opacity 180ms ease;
-    }
-
-    .zone-minimap:hover .zone-layout-tools,
-    .zone-minimap.is-editing .zone-layout-tools {
-      opacity: 1;
-    }
-
-    .zone-layout-tool {
-      appearance: none;
-      height: 18px;
-      padding: 0 6px;
-      border: 1px solid rgba(236, 233, 223, 0.14);
-      background: rgba(8, 7, 6, 0.76);
-      color: rgba(236, 233, 223, 0.58);
-      font: 700 8px/1 Consolas, "D2Coding", monospace;
-      letter-spacing: 0;
-      cursor: pointer;
-    }
-
-    .zone-layout-tool:hover,
-    .zone-layout-tool:focus-visible {
-      border-color: rgba(232, 182, 107, 0.48);
-      color: rgba(236, 233, 223, 0.9);
-      outline: none;
-    }
-
-    .zone-layout-tool.is-active {
-      border-color: rgba(232, 182, 107, 0.72);
-      background: rgba(232, 182, 107, 0.18);
-      color: rgba(255, 238, 196, 0.95);
-    }
-
-    .zone-layout-tool:disabled {
-      opacity: 0.36;
-      cursor: default;
-    }
-
-    .zone-minimap.is-editing .zone-map-cell {
       cursor: grab;
     }
 
-    .zone-map-cell.is-dragging {
-      z-index: 4;
+    .scene.is-dragging {
       cursor: grabbing;
-      opacity: 1;
-      border-color: rgba(232, 182, 107, 0.88);
-      background: rgba(232, 182, 107, 0.26);
-      box-shadow: 0 0 18px rgba(232, 182, 107, 0.28);
-      transition: none;
     }
 
-    .zone-map-cell.is-room {
-      opacity: 0.62;
+    /* NOTE: the old .scene::after backdrop-filter layer was removed on purpose
+       (performance) — the static .cctv-overlay below replaces it. */
+
+    /* ── WORLD LAYER ─────────────────────────────────────────────
+       One transformed container: background + character + world-anchored
+       prompts. JS writes translate3d+scale DIRECTLY to #droneWorld.style
+       every frame (no CSS transition, no documentElement CSS vars). */
+    .drone-world {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 1;
+      transform-origin: 0 0;
+      will-change: transform;
+      background: linear-gradient(180deg, #191a15 0%, #0f0e0c 100%);
     }
 
-    .zone-map-cell.is-routeable {
-      opacity: 0.76;
-      cursor: pointer;
-    }
-
-    .zone-map-cell.is-routeable:not(.is-adjacent):not(.is-current) {
-      border-color: rgba(236, 233, 223, 0.24);
-      background: rgba(236, 233, 223, 0.055);
-    }
-
-    .zone-map-cell.is-adjacent {
-      border-color: rgba(143, 174, 122, 0.54);
-      background: rgba(143, 174, 122, 0.1);
-      opacity: 0.84;
-      cursor: pointer;
-    }
-
-    .zone-map-cell.is-current {
-      border-color: rgba(232, 182, 107, 0.68);
-      background: rgba(232, 182, 107, 0.22);
-      box-shadow: 0 0 18px rgba(232, 182, 107, 0.24);
-      opacity: 1;
-    }
-
-    .zone-map-cell::after {
-      content: attr(data-short);
+    .drone-world-bg {
       position: absolute;
       inset: 0;
-      display: grid;
-      place-items: center;
-      color: rgba(236, 233, 223, 0.48);
-      font: 8px/1 Consolas, "D2Coding", monospace;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      user-select: none;
+      -webkit-user-drag: none;
       pointer-events: none;
+      filter: saturate(0.82);
     }
 
-    .zone-map-cell.is-current::after {
-      color: rgba(248, 228, 176, 0.86);
+    /* CHARACTER SLOT: art-swappable. Anchored by feet at an image-UV point;
+       receives the world transform only (no independent pan/zoom). */
+    .drone-character {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      cursor: pointer;
     }
 
-    .drone-body {
+    .drone-character-img {
+      position: relative;
+      display: block;
+      width: auto;
+      user-select: none;
+      -webkit-user-drag: none;
+      filter: saturate(0.84) brightness(0.95) drop-shadow(0 10px 14px rgba(0, 0, 0, 0.3));
+    }
+
+    .drone-character.is-pulse .drone-character-img {
+      animation: characterPulse 700ms ease;
+    }
+
+    .drone-character-shadow {
       position: absolute;
       left: 50%;
-      bottom: 8.5%;
-      z-index: 8;
-      width: 54px;
-      height: 18px;
+      bottom: -1.5%;
+      width: 78%;
+      height: 9%;
+      transform: translateX(-50%);
       border-radius: 50%;
-      background: radial-gradient(ellipse at 50% 44%, rgba(236, 233, 223, 0.22), rgba(236, 233, 223, 0.05) 58%, transparent 76%);
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
-      opacity: 0.34;
-      transform: translate3d(calc(-50% + var(--drone-x)), var(--drone-y), 0) scale(var(--drone-scale));
-      transition: transform 520ms ease-out, opacity 420ms ease;
+      background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.46), transparent 68%);
+      filter: blur(5px);
       pointer-events: none;
     }
 
-    body.is-arriving .drone-body {
+    .drone-character-line {
+      position: absolute;
+      left: 50%;
+      top: -14px;
+      min-width: 150px;
+      transform: translate(-50%, -100%);
+      padding: 7px 10px;
+      border: 1px solid var(--cool-faint);
+      background: rgba(8, 10, 10, 0.56);
+      color: rgba(224, 238, 240, 0.82);
+      font: 13px/1.25 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      text-align: center;
+      white-space: nowrap;
       opacity: 0;
+      transition: opacity 620ms ease;
+      pointer-events: none;
+    }
+
+    .drone-character-line.is-visible {
+      opacity: 1;
+    }
+
+    @keyframes characterPulse {
+      0%, 100% {
+        filter: saturate(0.84) brightness(0.95) drop-shadow(0 10px 14px rgba(0, 0, 0, 0.3));
+      }
+
+      40% {
+        filter: saturate(0.9) brightness(1.4) drop-shadow(0 0 22px rgba(159, 212, 221, 0.5));
+      }
+    }
+
+    /* World-anchored [E] prompts — children of #droneWorld, so they pan/zoom
+       with the room (diegetic AR-tag feel). */
+    .world-prompt {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      appearance: none;
+      border: 1px solid rgba(159, 212, 221, 0.36);
+      background: rgba(5, 10, 12, 0.58);
+      color: rgba(203, 236, 241, 0.92);
+      font: 12px/1 Consolas, "D2Coding", monospace;
+      letter-spacing: 0.05em;
+      padding: 7px 10px;
+      white-space: nowrap;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease;
+    }
+
+    .world-prompt.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .world-prompt:hover,
+    .world-prompt:focus-visible {
+      border-color: rgba(159, 212, 221, 0.72);
+      outline: none;
+    }
+
+    /* ── CCTV OVERLAY (screen-fixed: above world, below chrome) ── */
+    .cctv-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .cctv-overlay::before {
+      /* static repeating-gradient scanlines + subtle vignette */
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.13) 0 1px, transparent 1px 3px),
+        radial-gradient(ellipse at 50% 50%, transparent 0 56%, rgba(0, 0, 0, 0.26) 82%, rgba(0, 0, 0, 0.58) 100%);
+    }
+
+    .cctv-grain {
+      /* small tiled SVG noise, transform-only jitter (no per-frame regeneration) */
+      position: absolute;
+      inset: -72px;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='0.9'/></svg>");
+      background-repeat: repeat;
+      opacity: 0.05;
+      animation: grainJitter 900ms steps(6) infinite;
+      will-change: transform;
+    }
+
+    @keyframes grainJitter {
+      0% { transform: translate3d(0, 0, 0); }
+      17% { transform: translate3d(-24px, 10px, 0); }
+      33% { transform: translate3d(14px, -22px, 0); }
+      50% { transform: translate3d(-10px, -14px, 0); }
+      67% { transform: translate3d(22px, 18px, 0); }
+      83% { transform: translate3d(-18px, 4px, 0); }
+      100% { transform: translate3d(0, 0, 0); }
+    }
+
+    /* ── VIEWFINDER CHROME (screen-fixed, never pans) ──────────── */
+    .drone-chrome {
+      position: absolute;
+      inset: 0;
+      z-index: 12;
+      pointer-events: none;
+      color: var(--ink-dim);
+      font: 12px/1.4 Consolas, "D2Coding", "Cascadia Mono", monospace;
+      letter-spacing: 0.06em;
+      text-shadow: 0 0 12px rgba(0, 0, 0, 0.55);
+    }
+
+    .chrome-item {
+      position: absolute;
+      transition: opacity 420ms ease;
+    }
+
+    .chrome-item.is-boot-hidden {
+      opacity: 0;
+    }
+
+    .chrome-rec {
+      left: clamp(18px, 3vw, 38px);
+      top: clamp(18px, 3vw, 34px);
+    }
+
+    .chrome-rec .rec-dot {
+      color: rgba(201, 96, 82, 0.9);
+      animation: recBlink 2.2s steps(2, jump-none) infinite;
+    }
+
+    @keyframes recBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .chrome-link {
+      left: 50%;
+      top: clamp(18px, 3vw, 34px);
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+
+    .chrome-link .live-dot {
+      color: rgba(143, 174, 122, 0.9);
+    }
+
+    .chrome-cam {
+      right: clamp(18px, 3vw, 38px);
+      top: clamp(18px, 3vw, 34px);
+    }
+
+    .chrome-bat {
+      left: clamp(18px, 3vw, 38px);
+      bottom: clamp(18px, 3vw, 34px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bat-bar {
+      position: relative;
+      width: 64px;
+      height: 8px;
+      border: 1px solid rgba(236, 233, 223, 0.32);
+    }
+
+    .bat-bar-fill {
+      position: absolute;
+      left: 1px;
+      top: 1px;
+      bottom: 1px;
+      width: 82%;
+      background: rgba(236, 233, 223, 0.55);
+    }
+
+    .chrome-meter {
+      left: 50%;
+      bottom: clamp(18px, 3vw, 34px);
+      transform: translateX(-50%);
+      width: 7ch;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      color: rgba(236, 233, 223, 0.72);
+    }
+
+    .chrome-meter.is-pulse {
+      animation: meterPulse 700ms ease;
+    }
+
+    @keyframes meterPulse {
+      0%, 100% { color: rgba(236, 233, 223, 0.72); }
+      40% { color: var(--cool); text-shadow: 0 0 14px rgba(159, 212, 221, 0.6); }
+    }
+
+    /* GO: the ONLY amber element on screen. Bottom-right corner is exclusive. */
+    .go-button {
+      position: absolute;
+      right: clamp(18px, 3vw, 38px);
+      bottom: clamp(18px, 3vw, 34px);
+      pointer-events: auto;
+      appearance: none;
+      border: 1px solid var(--amber);
+      background: var(--amber);
+      color: #17130c;
+      font: 700 13px/1 Consolas, "D2Coding", monospace;
+      letter-spacing: 0.08em;
+      padding: 12px 16px;
+      cursor: pointer;
+      transition: opacity 220ms ease, filter 160ms ease;
+    }
+
+    .go-button:hover,
+    .go-button:focus-visible {
+      filter: brightness(1.08);
+      outline: none;
+    }
+
+    /* MODAL RULE: while dialogue overlay or repair panel is open, GO stays
+       rendered at ~30% opacity and non-interactive; restores on close. */
+    body.is-shelter-dialogue-active .go-button,
+    body.is-panel-open .go-button {
+      opacity: 0.3;
+      pointer-events: none;
+    }
+
+    /* Edge markers for off-frame targets — cool tone only, never amber. */
+    .edge-marker {
+      position: absolute;
+      z-index: 12;
+      pointer-events: none;
+      padding: 5px 8px;
+      border: 1px solid rgba(159, 212, 221, 0.24);
+      background: rgba(5, 10, 12, 0.46);
+      color: var(--cool-dim);
+      font: 12px/1 Consolas, "D2Coding", monospace;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      opacity: 0;
+      transition: opacity 260ms ease;
+    }
+
+    .edge-marker.is-visible {
+      opacity: 1;
+    }
+
+    .edge-marker.is-left {
+      left: 10px;
+    }
+
+    .edge-marker.is-right {
+      right: 10px;
+    }
+
+    .edge-marker.is-pulse {
+      animation: markerPulse 1s ease;
+    }
+
+    @keyframes markerPulse {
+      0%, 100% {
+        color: var(--cool-dim);
+        border-color: rgba(159, 212, 221, 0.24);
+      }
+
+      35% {
+        color: var(--cool);
+        border-color: rgba(159, 212, 221, 0.8);
+        box-shadow: 0 0 16px rgba(159, 212, 221, 0.3);
+      }
+    }
+
+    /* FIRST-RUN father subtitle — dedicated element, NOT .shelter-dialogue-*. */
+    .drone-subtitle {
+      position: absolute;
+      left: 50%;
+      bottom: clamp(64px, 11vh, 118px);
+      transform: translateX(-50%);
+      z-index: 13;
+      max-width: min(860px, calc(100vw - 48px));
+      color: rgba(216, 232, 236, 0.92);
+      font: 15px/1.55 Consolas, "D2Coding", "Malgun Gothic", monospace;
+      letter-spacing: 0.02em;
+      text-align: center;
+      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.82), 0 0 14px rgba(0, 0, 0, 0.6);
+      white-space: pre-wrap;
+      opacity: 0;
+      transition: opacity 600ms ease;
+      pointer-events: none;
+    }
+
+    .drone-subtitle.is-visible {
+      opacity: 1;
+    }
+
+    .drone-key-hint {
+      position: absolute;
+      left: 50%;
+      bottom: clamp(44px, 7.4vh, 72px);
+      transform: translateX(-50%);
+      z-index: 12;
+      color: var(--cool-dim);
+      font: 12px/1 Consolas, "D2Coding", monospace;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .drone-key-hint.is-blinking {
+      /* exactly 2 blink cycles, then JS removes the node forever */
+      animation: hintBlink 1.4s ease-in-out 2;
+    }
+
+    @keyframes hintBlink {
+      0%, 100% { opacity: 0; }
+      50% { opacity: 0.92; }
+    }
+
+    body.is-arriving .drone-chrome {
+      opacity: 0;
+    }
+
+    .drone-chrome {
+      transition: opacity 900ms ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .cctv-grain {
+        animation: none;
+      }
+
+      .chrome-rec .rec-dot {
+        animation: none;
+      }
     }
 
     .shelter-audio-toggle {
       position: fixed;
       right: clamp(18px, 3vw, 38px);
-      top: clamp(18px, 3vw, 34px);
+      /* tucked under the CAM_01 telemetry so the top-right chrome stays clean */
+      top: calc(clamp(18px, 3vw, 34px) + 24px);
       z-index: 12;
       border: 0;
       background: transparent;
@@ -944,126 +503,6 @@
     body.is-shelter-dialogue-active .shelter-audio-toggle {
       opacity: 0;
       pointer-events: none;
-    }
-
-    @keyframes waterShimmer {
-      from {
-        transform: translateX(-8%) skewX(-9deg);
-        opacity: 0.24;
-      }
-
-      to {
-        transform: translateX(8%) skewX(-9deg);
-        opacity: 0.4;
-      }
-    }
-
-    @keyframes bulbSway {
-      0%, 100% {
-        transform: rotate(-1.2deg);
-      }
-
-      50% {
-        transform: rotate(1.4deg);
-      }
-    }
-
-    @keyframes bulbFlicker {
-      0%, 100% {
-        opacity: 0.88;
-      }
-
-      47% {
-        opacity: 0.74;
-      }
-
-      49% {
-        opacity: 0.94;
-      }
-
-      72% {
-        opacity: 0.8;
-      }
-    }
-
-    @keyframes laundryDrift {
-      0%, 100% {
-        transform: rotate(-2deg);
-      }
-
-      50% {
-        transform: rotate(2.8deg);
-      }
-    }
-
-    @keyframes leafMove {
-      0%, 100% {
-        margin-left: 0;
-      }
-
-      50% {
-        margin-left: 3px;
-      }
-    }
-
-    @keyframes terminalFlicker {
-      0%, 100% {
-        opacity: 0.38;
-      }
-
-      12% {
-        opacity: 0.12;
-      }
-
-      18% {
-        opacity: 0.5;
-      }
-
-      64% {
-        opacity: 0.22;
-      }
-    }
-
-    @keyframes lightShaft {
-      from {
-        opacity: 0.14;
-        transform: translateX(-10px) rotate(2deg);
-      }
-
-      to {
-        opacity: 0.24;
-        transform: translateX(10px) rotate(-1deg);
-      }
-    }
-
-    @keyframes dustFloat {
-      from {
-        transform: translate3d(0, 12px, 0);
-      }
-
-      to {
-        transform: translate3d(28px, -86px, 0);
-      }
-    }
-
-    @keyframes childBreath {
-      0%, 100% {
-        transform: translateX(-50%) scaleY(1);
-      }
-
-      50% {
-        transform: translateX(-50%) scaleY(1.035);
-      }
-    }
-
-    @keyframes childHands {
-      0%, 100% {
-        transform: rotate(4deg);
-      }
-
-      50% {
-        transform: rotate(-8deg);
-      }
     }
 
     .modal {
@@ -1164,7 +603,7 @@
     }
 
     .workshop-heading {
-      color: rgba(232, 182, 107, 0.78);
+      color: rgba(159, 212, 221, 0.78);
       font: 12px/1 Consolas, "D2Coding", monospace;
       text-transform: uppercase;
     }
@@ -1180,8 +619,8 @@
 
     .part-card.is-attached,
     .slot-card.is-filled {
-      border-color: rgba(232, 182, 107, 0.28);
-      background: rgba(232, 182, 107, 0.07);
+      border-color: rgba(159, 212, 221, 0.3);
+      background: rgba(159, 212, 221, 0.07);
     }
 
     .part-card.is-empty,
@@ -1206,7 +645,7 @@
 
     .part-slot,
     .part-risk {
-      color: rgba(232, 182, 107, 0.64);
+      color: rgba(159, 212, 221, 0.64);
       font: 11px/1 Consolas, "D2Coding", monospace;
       white-space: nowrap;
     }
@@ -1231,8 +670,8 @@
 
     .workshop-button {
       justify-self: start;
-      border: 1px solid rgba(232, 182, 107, 0.34);
-      background: rgba(232, 182, 107, 0.1);
+      border: 1px solid rgba(159, 212, 221, 0.34);
+      background: rgba(159, 212, 221, 0.1);
       color: rgba(236, 233, 223, 0.86);
       cursor: pointer;
       font: 12px/1 Consolas, "D2Coding", monospace;
@@ -1241,8 +680,8 @@
 
     .workshop-button:hover,
     .workshop-button:focus-visible {
-      border-color: rgba(232, 182, 107, 0.64);
-      background: rgba(232, 182, 107, 0.18);
+      border-color: rgba(159, 212, 221, 0.64);
+      background: rgba(159, 212, 221, 0.16);
       outline: none;
     }
 
@@ -1250,34 +689,6 @@
       .workshop-grid {
         grid-template-columns: 1fr;
       }
-    }
-
-    .panel-record-meta {
-      color: rgba(232, 182, 107, 0.72);
-    }
-
-    .panel-actions {
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 12px;
-      margin-top: 6px;
-    }
-
-    .panel-action-button {
-      border: 1px solid rgba(232, 182, 107, 0.34);
-      background: rgba(232, 182, 107, 0.1);
-      color: rgba(236, 233, 223, 0.86);
-      cursor: pointer;
-      font: 13px/1 Consolas, "D2Coding", monospace;
-      padding: 10px 12px;
-    }
-
-    .panel-action-button:hover,
-    .panel-action-button:focus-visible {
-      border-color: rgba(232, 182, 107, 0.64);
-      background: rgba(232, 182, 107, 0.18);
-      outline: none;
     }
 
     .shelter-dialogue-overlay {
@@ -1330,7 +741,7 @@
       left: 74px;
       bottom: 238px;
       display: none;
-      color: rgba(232, 182, 107, 0.74);
+      color: rgba(178, 196, 200, 0.8);
       font: 600 12px "Noto Serif KR", "KoPubBatang", "KoPub Batang", "NanumMyeongjo", "Nanum Myeongjo", Batang, serif;
       letter-spacing: 0;
       text-shadow:
@@ -1526,59 +937,44 @@
 </head>
 <body>
   <main class="shelter-shell">
-    <section id="scene" class="scene" aria-label="Drone view of shelter hub">
-      <div class="bg-layer" aria-hidden="true">
-        <img id="shelterBgImage" class="shelter-bg-image" alt="" decoding="async">
-        <div id="zonePlaceholder" class="zone-placeholder">
-          <div class="zone-placeholder-card">
-            <div class="zone-placeholder-title"></div>
-            <div class="zone-placeholder-subtitle"></div>
-          </div>
+    <section id="scene" class="scene" aria-label="Guardian drone viewfinder">
+      <!-- WORLD: single transformed container; JS drives its transform per frame. -->
+      <div id="droneWorld" class="drone-world" aria-hidden="false">
+        <img id="droneWorldBg" class="drone-world-bg" alt="" decoding="async">
+        <div id="characterLayer" class="drone-character" role="button" aria-label="TYPE-07A">
+          <div id="characterLine" class="drone-character-line"></div>
+          <img id="characterImage" class="drone-character-img" alt="TYPE-07A" decoding="async"
+               src="assets/characters/type-07a-standing.png">
+          <div class="drone-character-shadow" aria-hidden="true"></div>
         </div>
-        <div id="zoneTransitionLayer" class="zone-transition-layer">
-          <img id="zoneTransitionImage" class="zone-transition-image" alt="" decoding="async">
-          <div id="zoneTransitionPlaceholder" class="zone-transition-placeholder">
-            <div class="zone-placeholder-card">
-              <div class="zone-placeholder-title"></div>
-              <div class="zone-placeholder-subtitle"></div>
-            </div>
-          </div>
-        </div>
-        <div class="room-sketch">
-          <div class="window-glow">
-            <div class="water-shimmer"></div>
-          </div>
-          <div class="floor"></div>
-          <div class="soft-dust"></div>
-          <div class="sanity-aura" id="sanityAura"></div>
-        </div>
+        <button id="talkPrompt" class="world-prompt" type="button">[E] 말 걸기</button>
+        <button id="benchPrompt" class="world-prompt" type="button">[E] 정비</button>
       </div>
 
-      <div id="roomLife" class="room-life" aria-hidden="true">
-        <div class="hanging-bulb"></div>
-        <div class="laundry-line"><span></span><span></span><span></span></div>
-        <div class="plant-life"><span></span><span></span><span></span></div>
-        <div class="record-terminal-glow"></div>
-        <div id="childActor" class="child-actor">
-          <div id="childAmbientLine" class="child-ambient-line"></div>
-          <div class="child-head"></div>
-          <div class="child-body"></div>
-          <div class="child-arm left"></div>
-          <div class="child-arm right"></div>
+      <!-- CCTV texture: screen-fixed, above world, below chrome. -->
+      <div class="cctv-overlay" aria-hidden="true">
+        <div class="cctv-grain"></div>
+      </div>
+
+      <!-- CHROME: screen-fixed viewfinder telemetry (never pans). -->
+      <div class="drone-chrome" aria-hidden="false">
+        <div id="chromeRec" class="chrome-item chrome-rec"><span class="rec-dot">●</span> REC</div>
+        <div id="chromeLink" class="chrome-item chrome-link">보호자 드론 링크 <span class="live-dot">●</span> LIVE</div>
+        <div id="chromeCam" class="chrome-item chrome-cam">CAM_01 · SIG ▮▮▮</div>
+        <div id="chromeBat" class="chrome-item chrome-bat">
+          <span class="bat-bar" aria-hidden="true"><span id="batteryFill" class="bat-bar-fill"></span></span>
+          <span id="batteryText">BAT 82%</span>
         </div>
+        <div id="distanceMeter" class="chrome-item chrome-meter">--.-m</div>
+        <button id="goButton" class="go-button" type="button">▸ 탐사 시작</button>
+        <div id="edgeMarkerCharacter" class="edge-marker" aria-hidden="true"></div>
+        <div id="edgeMarkerBench" class="edge-marker" aria-hidden="true"></div>
       </div>
 
-      <div class="hud" aria-label="resources">
-        <div><span>MAT</span> 018</div>
-        <div><span>PARTS</span> 03</div>
-        <div><span>BAT</span> 82%</div>
-      </div>
+      <!-- FIRST-RUN elements (dedicated; not .shelter-dialogue-*). -->
+      <div id="droneSubtitle" class="drone-subtitle" aria-live="polite"></div>
+      <div id="droneKeyHint" class="drone-key-hint" aria-hidden="true">[←↑↓→] 둘러보기 · [W/S] 접근</div>
 
-      <div id="hotspotLayer" aria-label="shelter objects"></div>
-      <div id="zoneMinimap" class="zone-minimap" aria-label="shelter zone map"></div>
-      <div id="droneBody" class="drone-body" aria-hidden="true"></div>
-      <div class="drone-reticle" aria-hidden="true"></div>
-      <div class="drone-vignette" aria-hidden="true"></div>
       <div id="shelterDialogueOverlay" class="shelter-dialogue-overlay" aria-live="polite" aria-hidden="true">
         <img id="shelterDialogueArt" class="shelter-dialogue-art" alt="" decoding="async" hidden>
         <div id="shelterDoorTransition" class="shelter-door-transition" aria-hidden="true">
@@ -1621,7 +1017,6 @@
     // localStorage key and base shape should stay compatible with index.html.
     const SAVE_KEY = "yunhoe_save";
     const META_SAVE_KEY = "rulebound-extraction-meta-v1";
-    const SHELTER_LAYOUT_KEY = "yunhoe_shelter_zone_layout_v3";
     const GAME_ENTRY_PATH = "./index.html";
     const SHELTER_BG_SRC = "./assets/backgrounds/shelter_bg.png?v=20260624-temp-art";
     const SHELTER_ARRIVAL = Object.freeze({
@@ -1819,330 +1214,99 @@
       }
     ]);
 
-    // ART HOOKS: every drawn element in this shell is a placeholder. Replace
-    // these null hooks with loaded PNGs/sprites/sequences when final art exists.
+    // ART HOOKS: placeholder art slots. Replace with final art without touching
+    // drone-cam logic (code must not depend on a specific CG).
     const ART_HOOKS = {
       shelter: {
-        // TEMP ART HOOK: replace this with the final shelter_bg.png or sprite sequence later.
+        // TEMP ART HOOK: single living-room wide shot. Final art spec (§6 of
+        // SHELTER_DRONECAM_UX_PLAN.md): 4096-6144px wide, weak wide-angle,
+        // no baked grain/scanlines, no saturated amber/orange light sources.
         backgroundSrc: SHELTER_BG_SRC,
-        dronePovOverlay: null, // REPLACE: optional drone-lens overlay image/sequence.
-        // ZONE LAYER-SWAP HOOK: later replace each single room image with
-        // separated parallax layers: far city / wall / mid furniture / foreground plants.
-        zones: {
-          living: { backgroundSrc: SHELTER_BG_SRC, replaceWith: "assets/backgrounds/bg_living.png", layers: null },
-          workshop: { backgroundSrc: null, replaceWith: "assets/backgrounds/bg_workshop.png", layers: null },
-          kitchen: { backgroundSrc: null, replaceWith: "assets/backgrounds/bg_kitchen.png", layers: null },
-          bedroom: { backgroundSrc: null, replaceWith: "assets/backgrounds/bg_bedroom.png", layers: null },
-          records: { backgroundSrc: null, replaceWith: "assets/backgrounds/bg_records.png", layers: null },
-          balcony_living: { backgroundSrc: null, replaceWith: "assets/backgrounds/bg_balcony.png", layers: null },
-          balcony_kitchen: { backgroundSrc: null, replaceWith: "assets/backgrounds/bg_balcony.png", layers: null },
-          balcony_bed: { backgroundSrc: null, replaceWith: "assets/backgrounds/bg_balcony.png", layers: null },
-          entrance: { backgroundSrc: null, replaceWith: "assets/backgrounds/bg_entrance.png", layers: null },
-          bathroom: { backgroundSrc: null, replaceWith: "assets/backgrounds/bg_bathroom.png", layers: null }
-        }
-      },
-      hotspots: {
-        repairBench: null, // REPLACE: precise hotspot mask or sprite highlight.
-        droneCradle: null,
-        recordTerminal: null,
-        bedCapsule: null,
-        child: null,
-        window: null,
-        plants: null
+        // TEMP ART HOOK: swappable character slot. Same camera language as the
+        // background; transparent PNG; soft blob shadow is CSS-side.
+        characterSrc: "assets/characters/type-07a-standing.png"
       }
     };
 
-    // ZONE NAVIGATION CONFIG: tuned as a subtle "step into the room" move.
-    // durationMs controls the zoom-in + crossfade. parallaxPx/nearParallaxPx
-    // keep the fake-3D motion gentle over today's single flat images.
-    const ZONE_TRANSITION = Object.freeze({
-      durationMs: 520,
-      zoomScale: 1.065,
-      incomingStartScale: 1.085,
-      parallaxPx: 18,
-      nearParallaxPx: 11,
-      droneMovePx: 34,
-      droneScaleRange: 0.08
-    });
-
-    // FLOOR-PLAN LAYOUT: based on the shelter concept plan. Rects are minimap
-    // percentages and stay draggable/savable in edit mode.
-    // See ART_HOOKS.shelter.zones above for the future separated-layer swap.
-    const ZONES = Object.freeze({
-      living: {
-        id: "living",
-        label: "LIVING",
-        short: "LIV",
-        map: { x: 49, y: 47, w: 35, h: 32 },
-        adjacent: ["entrance", "balcony_living", "kitchen", "bedroom"],
-        artKey: "living",
-        kind: "image",
-        action: null
+    // ── DRONE-CAM WORLD MODEL ────────────────────────────────────
+    // Anchors are {u, v, depth}: image-UV (0..1) plus depth in meters.
+    // Distance to a target = hypot(axial, planar): axial shrinks as the drone
+    // flies forward (W/S), planar comes from the pan offset in room meters.
+    const SHELTER_SEEN_KEY = "sp.shelterSeen";
+    const TARGET_REACHED_KEY_PREFIX = "sp.shelterTargetReached.";
+    const WORLD_OVERSCAN = 1.6;          // bg displayed at ~160% of viewport
+    const PAN_CENTER_MARGIN = 0.175;     // only the central ~65% can be centered
+    const ZOOM_MIN = 1.0;
+    const ZOOM_MAX = 1.6;
+    const FORWARD_MAX_M = 1.5;           // W/S travel range in meters
+    const SPAWN_FORWARD_M = 0.6;         // spawn framing => 0.6m to her
+    const ROOM_METERS = Object.freeze({ x: 5.2, y: 3.0 });
+    const TALK_RADIUS_M = 0.8;
+    const REPAIR_RADIUS_M = 1.0;
+    const MIN_AXIAL_M = 0.22;
+    const METER_UPDATE_MS = 100;         // ~10Hz — the plan forbids 60fps meter text
+    const AUTO_REFRAME_IDLE_MS = 4500;   // lost-target recovery: 4-5s without input
+    const EDGE_MARGIN_PX = 36;
+    const INTRO_TOTAL_MS = 8800;         // first-run sequence upper bound
+    const CHARACTER_HEIGHT_RATIO = 0.24; // TEMP ART: standing height as bg-height %
+    const WORLD_ANCHORS = Object.freeze({
+      character: {
+        id: "character",
+        label: "TYPE-07A",
+        // TEMP ART: feet anchor near the couch/center area of shelter_bg.png.
+        u: 0.47,
+        v: 0.6,
+        // Aim point = her body center (the camera frames/measures this, not feet).
+        aimOffsetV: -(CHARACTER_HEIGHT_RATIO * 0.55),
+        depth: 1.2,
+        radius: TALK_RADIUS_M
       },
-      entrance: {
-        id: "entrance",
-        label: "ENTRANCE",
-        short: "ENT",
-        map: { x: 45, y: 80, w: 16, h: 16 },
-        adjacent: ["living"],
-        artKey: "entrance",
-        kind: "placeholder",
-        placeholderTitle: "ENTRANCE / CITY EXIT",
-        placeholderSubtitle: "REPLACE: bg_entrance.png / corridor + sealed door layers",
-        action: "departToCity"
-      },
-      workshop: {
-        id: "workshop",
-        label: "SMALL ROOM 2",
-        short: "WRK",
-        map: { x: 22, y: 12, w: 25, h: 21 },
-        adjacent: ["kitchen", "balcony_bed"],
-        artKey: "workshop",
-        kind: "placeholder",
-        placeholderTitle: "SMALL ROOM 2 / WORKSHOP",
-        placeholderSubtitle: "REPLACE: bg_workshop.png / bench + drone layers",
-        action: "openWorkshopZone"
-      },
-      kitchen: {
-        id: "kitchen",
-        label: "KITCHEN",
-        short: "KIT",
-        map: { x: 22, y: 34, w: 35, h: 23 },
-        adjacent: ["living", "workshop", "records", "bathroom", "balcony_kitchen", "balcony_bed"],
-        artKey: "kitchen",
-        kind: "placeholder",
-        placeholderTitle: "KITCHEN / CHILD LIFE",
-        placeholderSubtitle: "REPLACE: bg_kitchen.png / table + care routine layers",
-        action: "talkToChild"
-      },
-      bedroom: {
-        id: "bedroom",
-        label: "BEDROOM",
-        short: "BED",
-        map: { x: 60, y: 12, w: 23, h: 24 },
-        adjacent: ["living", "balcony_living"],
-        artKey: "bedroom",
-        kind: "placeholder",
-        placeholderTitle: "BEDROOM / COT",
-        placeholderSubtitle: "REPLACE: bg_bedroom.png / cot alcove layers",
-        action: "sleepSave"
-      },
-      records: {
-        id: "records",
-        label: "SMALL ROOM",
-        short: "REC",
-        map: { x: 20, y: 58, w: 27, h: 20 },
-        adjacent: ["kitchen"],
-        artKey: "records",
-        kind: "placeholder",
-        placeholderTitle: "RECORD TERMINAL",
-        placeholderSubtitle: "REPLACE: bg_records.png / terminal room layers",
-        action: "openRecords"
-      },
-      balcony_living: {
-        id: "balcony_living",
-        label: "EAST BALCONY",
-        short: "BAL",
-        map: { x: 84, y: 12, w: 10, h: 67 },
-        adjacent: ["living", "bedroom"],
-        artKey: "balcony_living",
-        kind: "placeholder",
-        placeholderTitle: "EAST BALCONY / GREENHOUSE",
-        placeholderSubtitle: "REPLACE: bg_balcony.png / flooded-city view layers",
-        action: "lookOutside"
-      },
-      balcony_kitchen: {
-        id: "balcony_kitchen",
-        label: "WEST BALCONY",
-        short: "BAL",
-        map: { x: 8, y: 37, w: 12, h: 25 },
-        adjacent: ["kitchen", "balcony_bed"],
-        artKey: "balcony_kitchen",
-        kind: "placeholder",
-        placeholderTitle: "WEST BALCONY / PLANTS",
-        placeholderSubtitle: "REPLACE: bg_balcony.png / planters + city view layers",
-        action: "lookOutside"
-      },
-      balcony_bed: {
-        id: "balcony_bed",
-        label: "WEST BALCONY UPPER",
-        short: "BAL",
-        map: { x: 8, y: 12, w: 12, h: 25 },
-        adjacent: ["workshop", "kitchen", "balcony_kitchen"],
-        artKey: "balcony_bed",
-        kind: "placeholder",
-        placeholderTitle: "WEST BALCONY UPPER / PLANTS",
-        placeholderSubtitle: "REPLACE: bg_balcony.png / quiet flooded view layers",
-        action: "lookOutside"
-      },
-      bathroom: {
-        id: "bathroom",
-        label: "BATHROOM",
-        short: "BTH",
-        map: { x: 48, y: 12, w: 10, h: 23 },
-        adjacent: ["kitchen"],
-        artKey: "bathroom",
-        kind: "placeholder",
-        placeholderTitle: "BATHROOM / WATER CATCH",
-        placeholderSubtitle: "REPLACE: bg_bathroom.png / water collection layers",
-        action: "drawWater"
+      bench: {
+        id: "bench",
+        label: "정비대",
+        // TEMP ART: repair bench block on the right side of shelter_bg.png.
+        u: 0.8,
+        v: 0.62,
+        aimOffsetV: 0,
+        depth: 2.4,
+        radius: REPAIR_RADIUS_M
       }
     });
-    const DEFAULT_ZONE_MAPS = Object.freeze(Object.fromEntries(
-      Object.values(ZONES).map((zone) => [zone.id, { ...zone.map }])
-    ));
-    const FLOOR_PLAN_SHAPES = Object.freeze([
-      { id: "home-shell", label: "", kind: "wall", x: 20, y: 12, w: 64, h: 67 },
-      { id: "common-shell", label: "", kind: "wall", x: 18, y: 80, w: 78, h: 18 },
-      { id: "left-shaft", label: "", kind: "wall", x: 8, y: 12, w: 12, h: 50 },
-      { id: "right-shaft", label: "", kind: "wall", x: 84, y: 12, w: 10, h: 67 },
-      { id: "bath-core", label: "", kind: "utility", x: 48, y: 12, w: 10, h: 23 },
-      { id: "bath-tub", label: "", kind: "fixture", x: 50, y: 16, w: 7, h: 4 },
-      { id: "bath-sink", label: "", kind: "fixture", x: 49, y: 26, w: 3.5, h: 3.5 },
-      { id: "entry-corridor", label: "", kind: "corridor", x: 42, y: 81, w: 23, h: 17 },
-      { id: "elevator", label: "ELV", kind: "elevator", x: 20, y: 83, w: 21, h: 13 },
-      { id: "stairs", label: "STR", kind: "stairs", x: 69, y: 83, w: 23, h: 13 },
-      { id: "door-entry", label: "", kind: "door", x: 53, y: 77, w: 8, h: 10 },
-      { id: "door-workshop", label: "", kind: "door", x: 25, y: 31, w: 7, h: 9 },
-      { id: "door-bath", label: "", kind: "door", x: 48, y: 32, w: 7, h: 9 },
-      { id: "door-bedroom", label: "", kind: "door", x: 57, y: 35, w: 8, h: 9 },
-      { id: "door-records", label: "", kind: "door", x: 42, y: 55, w: 7, h: 9 },
-      { id: "balcony-tile-left-upper", label: "", kind: "grid", x: 8, y: 12, w: 12, h: 25 },
-      { id: "balcony-tile-left-lower", label: "", kind: "grid", x: 8, y: 37, w: 12, h: 25 },
-      { id: "balcony-tile-right", label: "", kind: "grid", x: 84, y: 12, w: 10, h: 67 }
-    ]);
-
-    const ZONE_LOOK_POINTS = Object.freeze({
-      living: { x: 0.62, y: 0.62 },
-      entrance: { x: 0.5, y: 0.88 },
-      workshop: { x: 0.34, y: 0.24 },
-      kitchen: { x: 0.4, y: 0.52 },
-      bedroom: { x: 0.72, y: 0.24 },
-      records: { x: 0.34, y: 0.68 },
-      balcony_living: { x: 0.9, y: 0.46 },
-      balcony_kitchen: { x: 0.14, y: 0.5 },
-      balcony_bed: { x: 0.14, y: 0.24 },
-      bathroom: { x: 0.53, y: 0.24 }
-    });
-
-    // DIEGETIC HOTSPOTS: positions are percentages over the background art.
-    // When shelter_bg.png is swapped in, tune x/y/w/h without changing handlers.
-    const HOTSPOTS = [
-      {
-        id: "repairBench",
-        label: "REPAIR BENCH",
-        handler: "openRepair",
-        x: 80,
-        y: 62,
-        w: 23,
-        h: 18,
-        panel: "REPAIR"
-      },
-      {
-        id: "droneCradle",
-        label: "DRONE CRADLE",
-        handler: "departToCity",
-        x: 84,
-        y: 56,
-        w: 18,
-        h: 14,
-        panel: "DEPART"
-      },
-      {
-        id: "recordTerminal",
-        label: "RECORD TERMINAL",
-        handler: "openRecords",
-        x: 77,
-        y: 43,
-        w: 13,
-        h: 14,
-        panel: "RECORDS"
-      },
-      {
-        id: "bedCapsule",
-        label: "BED / CAPSULE",
-        handler: "sleepSave",
-        x: 20,
-        y: 68,
-        w: 26,
-        h: 18,
-        panel: "SLEEP"
-      },
-      {
-        id: "child",
-        label: "CHILD",
-        handler: "talkToChild",
-        x: 42,
-        y: 62,
-        w: 12,
-        h: 20,
-        panel: "TALK"
-      },
-      {
-        id: "window",
-        label: "WINDOW",
-        handler: "lookOutside",
-        x: 51,
-        y: 34,
-        w: 42,
-        h: 38,
-        panel: "WINDOW"
-      },
-      {
-        id: "plants",
-        label: "PLANTS",
-        handler: "tendPlants",
-        x: 55,
-        y: 57,
-        w: 31,
-        h: 18,
-        panel: "PLANTS"
-      }
-    ];
-
-    // CHILD LIFE LOOP: these are diegetic places she drifts between.
-    // Later, each id can map to real sprite animations instead of placeholder DOM.
-    const CHILD_BEHAVIORS = [
-      { id: "tidyBench", x: 27, y: 66, duration: 8800, line: "작은 부품은 여기 둘게." },
-      { id: "lookWindow", x: 73, y: 50, duration: 9800, line: "밖은 아직 물소리뿐이야." },
-      { id: "waterPlants", x: 19, y: 55, duration: 8400, line: "오늘은 조금만 더 버텨." },
-      { id: "sitBed", x: 69, y: 69, duration: 9200, line: "금방 다시 일어날게." },
-      { id: "listenDrone", x: 53, y: 52, duration: 7600, line: "" }
-    ];
-
-    // TEMP ART LAYOUT: these coordinates match assets/backgrounds/shelter_bg.png.
-    // REPLACE/TUNE when the final shelter art lands.
-    const TEMP_SHELTER_BG_CHILD_LAYOUT = {
-      tidyBench: { x: 77, y: 62 },
-      lookWindow: { x: 47, y: 55 },
-      waterPlants: { x: 55, y: 59 },
-      sitBed: { x: 23, y: 66 },
-      listenDrone: { x: 42, y: 62 }
-    };
-
-    for (const behavior of CHILD_BEHAVIORS) {
-      Object.assign(behavior, TEMP_SHELTER_BG_CHILD_LAYOUT[behavior.id] || {});
-    }
-
-    const CHILD_REACTIVE_LINES = [
+    const CHARACTER_REACTIVE_LINES = [
       "여기 있어.",
       "괜찮아, 천천히 봐.",
       "그쪽이 궁금해?",
       "…아빠, 들려?"
     ];
+    const FIRST_RUN_SUBTITLE = "[나 // 드론]  07A, 신호 잡혔다. 다치지 마. 정비 끝나면… 다시 내보낼게.";
+    const REDUCED_MOTION = window.matchMedia
+      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches === true
+      : false;
 
     const scene = document.getElementById("scene");
-    const shelterBgImage = document.getElementById("shelterBgImage");
-    const zonePlaceholder = document.getElementById("zonePlaceholder");
-    const zoneTransitionLayer = document.getElementById("zoneTransitionLayer");
-    const zoneTransitionImage = document.getElementById("zoneTransitionImage");
-    const zoneTransitionPlaceholder = document.getElementById("zoneTransitionPlaceholder");
-    const zoneMinimap = document.getElementById("zoneMinimap");
-    const droneBody = document.getElementById("droneBody");
-    const roomLife = document.getElementById("roomLife");
-    const childActor = document.getElementById("childActor");
-    const childAmbientLine = document.getElementById("childAmbientLine");
-    const hotspotLayer = document.getElementById("hotspotLayer");
+    const droneWorld = document.getElementById("droneWorld");
+    const droneWorldBg = document.getElementById("droneWorldBg");
+    const characterLayer = document.getElementById("characterLayer");
+    const characterImage = document.getElementById("characterImage");
+    const characterLine = document.getElementById("characterLine");
+    const talkPrompt = document.getElementById("talkPrompt");
+    const benchPrompt = document.getElementById("benchPrompt");
+    const distanceMeter = document.getElementById("distanceMeter");
+    const batteryFill = document.getElementById("batteryFill");
+    const batteryText = document.getElementById("batteryText");
+    const goButton = document.getElementById("goButton");
+    const chromeBootItems = [
+      document.getElementById("chromeRec"),
+      document.getElementById("chromeLink"),
+      document.getElementById("chromeBat"),
+      document.getElementById("distanceMeter")
+    ];
+    const edgeMarkers = {
+      character: document.getElementById("edgeMarkerCharacter"),
+      bench: document.getElementById("edgeMarkerBench")
+    };
+    const droneSubtitle = document.getElementById("droneSubtitle");
+    const droneKeyHint = document.getElementById("droneKeyHint");
     const shelterAudioToggle = document.getElementById("shelterAudioToggle");
     const shelterBgmAudio = document.getElementById("shelterBgmAudio");
     const modal = document.getElementById("modal");
@@ -2158,38 +1322,14 @@
     const shelterDialogueChoices = document.getElementById("shelterDialogueChoices");
 
     let saveState = normalizeSave(loadSave() || DEFAULT_SAVE);
-    let focusedIndex = 0;
     let activePanel = null;
     let shelterDialogueState = createShelterDialogueState();
     let shelterDialogueFrameId = 0;
-    let childBehaviorIndex = 0;
-    let childBehaviorTimer = 0;
-    let childLineTimer = 0;
-    let roomLifeFrameId = 0;
-    let zoneTransitionFrameId = 0;
-    let currentZoneId = "living";
-    let zoneTransitionState = null;
-    let zoneLayoutEditMode = false;
-    let zoneLayoutDirty = false;
-    let zoneLayoutDrag = null;
-    let zoneLinkLayer = null;
-    let zoneRouteQueue = [];
-    let zoneRouteTargetId = "";
     let lastReactiveLineAt = -Infinity;
-    const droneLook = {
-      x: 0.5,
-      y: 0.5,
-      source: "arrival",
-      nearestHotspotId: "",
-      lastMovedAt: performance.now()
-    };
+    let characterLineTimer = 0;
 
     function clamp(value, min, max) {
       return Math.max(min, Math.min(max, value));
-    }
-
-    function lerp(a, b, t) {
-      return a + (b - a) * clamp(t, 0, 1);
     }
 
     function clonePlain(value, fallback) {
@@ -2214,601 +1354,13 @@
       return value === "" || value === "1" || value === "true" || value === "yes";
     }
 
-    function distance2d(a, b) {
-      return Math.hypot(a.x - b.x, a.y - b.y);
-    }
-
-    function hotspotPoint(hotspot) {
-      return { x: hotspot.x / 100, y: hotspot.y / 100 };
-    }
-
-    function childPoint() {
-      const behavior = CHILD_BEHAVIORS[childBehaviorIndex] || CHILD_BEHAVIORS[0];
-      return { x: behavior.x / 100, y: behavior.y / 100 };
-    }
-
-    function easeInOutCubic(t) {
-      const n = clamp(t, 0, 1);
-      return n < 0.5 ? 4 * n * n * n : 1 - Math.pow(-2 * n + 2, 3) / 2;
-    }
-
-    function roundLayoutValue(value) {
-      return Math.round(value * 10) / 10;
-    }
-
-    function normalizeZoneMap(raw, fallback) {
-      const base = fallback || { x: 0, y: 0, w: 12, h: 12 };
-      const w = clamp(Number(raw?.w ?? base.w), 6, 94);
-      const h = clamp(Number(raw?.h ?? base.h), 5, 94);
-      return {
-        x: roundLayoutValue(clamp(Number(raw?.x ?? base.x), 0, 100 - w)),
-        y: roundLayoutValue(clamp(Number(raw?.y ?? base.y), 0, 100 - h)),
-        w: roundLayoutValue(w),
-        h: roundLayoutValue(h)
-      };
-    }
-
-    function readSavedZoneLayout() {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(SHELTER_LAYOUT_KEY) || "null");
-        return parsed && typeof parsed === "object" ? parsed : null;
-      } catch {
-        return null;
-      }
-    }
-
-    function applyZoneLayout(layout) {
-      Object.values(ZONES).forEach((zone) => {
-        const fallback = DEFAULT_ZONE_MAPS[zone.id];
-        const next = normalizeZoneMap(layout?.[zone.id], fallback);
-        zone.map.x = next.x;
-        zone.map.y = next.y;
-        zone.map.w = next.w;
-        zone.map.h = next.h;
-      });
-    }
-
-    function captureZoneLayout() {
-      return Object.fromEntries(Object.values(ZONES).map((zone) => [
-        zone.id,
-        normalizeZoneMap(zone.map, DEFAULT_ZONE_MAPS[zone.id])
-      ]));
-    }
-
-    function saveZoneLayout(source = "manual") {
-      try {
-        localStorage.setItem(SHELTER_LAYOUT_KEY, JSON.stringify(captureZoneLayout()));
-        zoneLayoutDirty = false;
-        document.documentElement.dataset.shelterLayoutSaved = source;
-      } catch (error) {
-        console.warn("shelter layout save failed", error);
-        document.documentElement.dataset.shelterLayoutSaved = "failed";
-      }
-      updateZoneLayoutTools();
-    }
-
-    function resetZoneLayout() {
-      applyZoneLayout(DEFAULT_ZONE_MAPS);
-      zoneLayoutDirty = false;
-      try {
-        localStorage.removeItem(SHELTER_LAYOUT_KEY);
-      } catch {}
-      renderZoneMinimap();
-      updateZoneUi();
-      document.documentElement.dataset.shelterLayoutSaved = "reset";
-    }
-
-    function applyMapToCell(cell, map) {
-      cell.style.left = `${map.x}%`;
-      cell.style.top = `${map.y}%`;
-      cell.style.width = `${map.w}%`;
-      cell.style.height = `${map.h}%`;
-    }
-
-    function setZoneLayoutEditMode(enabled) {
-      zoneLayoutEditMode = Boolean(enabled);
-      document.documentElement.dataset.shelterLayoutEdit = zoneLayoutEditMode ? "true" : "false";
-      if (!zoneLayoutEditMode && zoneLayoutDirty) {
-        saveZoneLayout("edit-close");
-      }
-      zoneMinimap?.classList.toggle("is-editing", zoneLayoutEditMode);
-      updateZoneLayoutTools();
-      updateZoneUi();
-    }
-
-    function updateZoneLayoutTools() {
-      if (!zoneMinimap) return;
-      zoneMinimap.classList.toggle("is-editing", zoneLayoutEditMode);
-      const editButton = zoneMinimap.querySelector("[data-layout-action='edit']");
-      const saveButton = zoneMinimap.querySelector("[data-layout-action='save']");
-      const resetButton = zoneMinimap.querySelector("[data-layout-action='reset']");
-      if (editButton) {
-        editButton.textContent = zoneLayoutEditMode ? "DONE" : "EDIT";
-        editButton.classList.toggle("is-active", zoneLayoutEditMode);
-        editButton.setAttribute("aria-pressed", zoneLayoutEditMode ? "true" : "false");
-      }
-      if (saveButton) {
-        saveButton.disabled = !zoneLayoutDirty;
-      }
-      if (resetButton) {
-        resetButton.disabled = false;
-      }
-    }
-
-    function createZoneLayoutTools() {
-      const tools = document.createElement("div");
-      tools.className = "zone-layout-tools";
-      [
-        ["edit", "EDIT"],
-        ["save", "SAVE"],
-        ["reset", "RST"]
-      ].forEach(([action, label]) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "zone-layout-tool";
-        button.dataset.layoutAction = action;
-        button.textContent = label;
-        button.addEventListener("click", (event) => {
-          event.stopPropagation();
-          if (action === "edit") {
-            setZoneLayoutEditMode(!zoneLayoutEditMode);
-          } else if (action === "save") {
-            saveZoneLayout("button");
-          } else {
-            resetZoneLayout();
-          }
-        });
-        tools.append(button);
-      });
-      return tools;
-    }
-
-    function createFloorPlanLayer() {
-      const layer = document.createElement("div");
-      layer.className = "floor-plan-layer";
-      FLOOR_PLAN_SHAPES.forEach((shape) => {
-        const item = document.createElement("div");
-        item.className = `floor-plan-shape is-${shape.kind}`;
-        item.dataset.shapeId = shape.id;
-        item.dataset.label = shape.label || "";
-        item.style.left = `${shape.x}%`;
-        item.style.top = `${shape.y}%`;
-        item.style.width = `${shape.w}%`;
-        item.style.height = `${shape.h}%`;
-        layer.append(item);
-      });
-      return layer;
-    }
-
-    function getZoneConnectionPairs() {
-      const seen = new Set();
-      const pairs = [];
-      Object.values(ZONES).forEach((zone) => {
-        zone.adjacent.forEach((adjacentId) => {
-          if (!ZONES[adjacentId]) return;
-          const key = [zone.id, adjacentId].sort().join("__");
-          if (seen.has(key)) return;
-          seen.add(key);
-          pairs.push([zone.id, adjacentId]);
-        });
-      });
-      return pairs;
-    }
-
-    function createZoneConnectionLayer() {
-      const layer = document.createElement("div");
-      layer.className = "floor-plan-link-layer";
-      getZoneConnectionPairs().forEach(([from, to]) => {
-        const link = document.createElement("div");
-        link.className = "floor-plan-link";
-        link.dataset.fromZone = from;
-        link.dataset.toZone = to;
-        layer.append(link);
-      });
-      return layer;
-    }
-
-    function updateZoneConnectionLayer() {
-      if (!zoneLinkLayer) return;
-      const bounds = zoneLinkLayer.getBoundingClientRect();
-      const width = Math.max(1, bounds.width);
-      const height = Math.max(1, bounds.height);
-      zoneLinkLayer.querySelectorAll(".floor-plan-link").forEach((link) => {
-        const fromZone = zoneById(link.dataset.fromZone);
-        const toZone = zoneById(link.dataset.toZone);
-        const from = zoneCenter(fromZone);
-        const to = zoneCenter(toZone);
-        const dx = to.x - from.x;
-        const dy = to.y - from.y;
-        const dxPx = dx / 100 * width;
-        const dyPx = dy / 100 * height;
-        const length = Math.hypot(dxPx, dyPx) / width * 100;
-        const angle = Math.atan2(dyPx, dxPx) * 180 / Math.PI;
-        link.style.left = `${from.x}%`;
-        link.style.top = `${from.y}%`;
-        link.style.width = `${length}%`;
-        link.style.transform = `rotate(${angle}deg)`;
-        link.classList.toggle(
-          "is-active",
-          currentZoneId === fromZone.id || currentZoneId === toZone.id
-        );
-      });
-    }
-
-    function beginZoneMapDrag(event, zone, cell) {
-      if (!zoneLayoutEditMode || event.button !== 0) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const bounds = zoneMinimap.getBoundingClientRect();
-      zoneLayoutDrag = {
-        zoneId: zone.id,
-        pointerId: event.pointerId,
-        cell,
-        bounds,
-        startX: event.clientX,
-        startY: event.clientY,
-        startMap: { ...zone.map },
-        moved: false
-      };
-      cell.classList.add("is-dragging");
-      cell.setPointerCapture?.(event.pointerId);
-      document.documentElement.dataset.shelterLayoutDragging = zone.id;
-    }
-
-    function updateZoneMapDrag(event) {
-      const drag = zoneLayoutDrag;
-      if (!drag || drag.pointerId !== event.pointerId) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const zone = zoneById(drag.zoneId);
-      const dx = (event.clientX - drag.startX) / Math.max(1, drag.bounds.width) * 100;
-      const dy = (event.clientY - drag.startY) / Math.max(1, drag.bounds.height) * 100;
-      const next = normalizeZoneMap({
-        ...drag.startMap,
-        x: drag.startMap.x + dx,
-        y: drag.startMap.y + dy
-      }, DEFAULT_ZONE_MAPS[zone.id]);
-      zone.map.x = next.x;
-      zone.map.y = next.y;
-      zone.map.w = next.w;
-      zone.map.h = next.h;
-      drag.moved = drag.moved || Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25;
-      zoneLayoutDirty = true;
-      applyMapToCell(drag.cell, zone.map);
-      updateZoneConnectionLayer();
-      updateZoneLayoutTools();
-    }
-
-    function finishZoneMapDrag(event) {
-      const drag = zoneLayoutDrag;
-      if (!drag || drag.pointerId !== event.pointerId) return;
-      event.preventDefault();
-      event.stopPropagation();
-      drag.cell.classList.remove("is-dragging");
-      drag.cell.releasePointerCapture?.(event.pointerId);
-      if (drag.moved) {
-        drag.cell.dataset.justDragged = "true";
-        window.setTimeout(() => {
-          delete drag.cell.dataset.justDragged;
-        }, 0);
-        saveZoneLayout("drop");
-      }
-      zoneLayoutDrag = null;
-      document.documentElement.dataset.shelterLayoutDragging = "";
-      updateZoneUi();
-    }
-
-    function zoneById(zoneId) {
-      return ZONES[zoneId] || ZONES.living;
-    }
-
-    function zoneArt(zone) {
-      return ART_HOOKS.shelter.zones[zone.artKey] || {};
-    }
-
-    function zoneImageSrc(zone) {
-      return zoneArt(zone).backgroundSrc || (zone.id === "living" ? SHELTER_BG_SRC : "");
-    }
-
-    function zoneHasUsableImage(zone) {
-      if (zone.kind !== "image") return false;
-      if (!zoneImageSrc(zone)) return false;
-      return !(zone.id === "living" && document.documentElement.dataset.shelterBackground === "missing:shelter_bg.png");
-    }
-
-    function setPlaceholderContent(surface, zone) {
-      if (!surface) return;
-      const title = surface.querySelector(".zone-placeholder-title");
-      const subtitle = surface.querySelector(".zone-placeholder-subtitle");
-      if (title) title.textContent = zone.placeholderTitle || zone.label || zone.id;
-      if (subtitle) subtitle.textContent = zone.placeholderSubtitle || "REPLACE: room asset hook";
-    }
-
-    function setActiveZoneSurface(zone) {
-      const useImage = zoneHasUsableImage(zone);
-      if (shelterBgImage) {
-        shelterBgImage.hidden = !useImage;
-      }
-      if (zonePlaceholder) {
-        if (useImage) {
-          zonePlaceholder.classList.remove("is-active");
-        } else {
-          setPlaceholderContent(zonePlaceholder, zone);
-          zonePlaceholder.classList.add("is-active");
-        }
-      }
-    }
-
-    function setTransitionZoneSurface(zone) {
-      if (!zoneTransitionLayer) return;
-      zoneTransitionLayer.classList.remove("has-image", "has-placeholder");
-      const useImage = zoneHasUsableImage(zone);
-      if (useImage && zoneTransitionImage) {
-        zoneTransitionImage.onload = () => {
-          zoneTransitionLayer.classList.add("has-image");
-          zoneTransitionLayer.classList.remove("has-placeholder");
-        };
-        zoneTransitionImage.onerror = () => {
-          setPlaceholderContent(zoneTransitionPlaceholder, {
-            ...zone,
-            placeholderSubtitle: "missing room image; using placeholder"
-          });
-          zoneTransitionLayer.classList.remove("has-image");
-          zoneTransitionLayer.classList.add("has-placeholder");
-        };
-        if (zoneTransitionImage.getAttribute("src") !== zoneImageSrc(zone)) {
-          zoneTransitionImage.src = zoneImageSrc(zone);
-        } else {
-          zoneTransitionLayer.classList.add("has-image");
-        }
-        return;
-      }
-
-      if (zoneTransitionImage) {
-        zoneTransitionImage.removeAttribute("src");
-      }
-      setPlaceholderContent(zoneTransitionPlaceholder, zone);
-      zoneTransitionLayer.classList.add("has-placeholder");
-    }
-
-    function setZoneTransitionProgress(progress) {
-      const t = clamp(progress, 0, 1);
-      const activeScale = lerp(1, ZONE_TRANSITION.zoomScale, t);
-      const incomingScale = lerp(ZONE_TRANSITION.incomingStartScale, 1, t);
-      document.documentElement.style.setProperty("--zone-bg-opacity", (1 - t).toFixed(3));
-      document.documentElement.style.setProperty("--zone-bg-scale", activeScale.toFixed(4));
-      document.documentElement.style.setProperty("--zone-transition-opacity", t.toFixed(3));
-      document.documentElement.style.setProperty("--zone-transition-scale", incomingScale.toFixed(4));
-    }
-
-    function resetZoneTransitionSurface() {
-      document.documentElement.style.setProperty("--zone-bg-opacity", "1");
-      document.documentElement.style.setProperty("--zone-bg-scale", "1");
-      document.documentElement.style.setProperty("--zone-transition-opacity", "0");
-      document.documentElement.style.setProperty("--zone-transition-scale", String(ZONE_TRANSITION.incomingStartScale));
-      zoneTransitionLayer?.classList.remove("has-image", "has-placeholder");
-      if (zoneTransitionImage) {
-        zoneTransitionImage.onload = null;
-        zoneTransitionImage.onerror = null;
-        zoneTransitionImage.removeAttribute("src");
-      }
-    }
-
-    function renderZoneMinimap() {
-      if (!zoneMinimap) return;
-      zoneMinimap.innerHTML = "";
-      zoneMinimap.append(createFloorPlanLayer());
-      zoneLinkLayer = createZoneConnectionLayer();
-      zoneMinimap.append(zoneLinkLayer);
-      zoneMinimap.append(createZoneLayoutTools());
-      Object.values(ZONES).forEach((zone) => {
-        const cell = document.createElement("button");
-        cell.type = "button";
-        cell.className = "zone-map-cell is-room";
-        cell.dataset.zoneId = zone.id;
-        cell.dataset.short = zone.short || zone.label.slice(0, 3).toUpperCase();
-        cell.title = zone.label;
-        cell.setAttribute("aria-label", zone.label);
-        applyMapToCell(cell, zone.map);
-        cell.addEventListener("pointerdown", (event) => beginZoneMapDrag(event, zone, cell));
-        cell.addEventListener("pointermove", updateZoneMapDrag);
-        cell.addEventListener("pointerup", finishZoneMapDrag);
-        cell.addEventListener("pointercancel", finishZoneMapDrag);
-        cell.addEventListener("click", (event) => {
-          if (zoneLayoutEditMode || cell.dataset.justDragged === "true") {
-            event.preventDefault();
-            event.stopPropagation();
-            return;
-          }
-          if (canRouteToZone(zone.id)) beginZoneRoute(zone.id);
-        });
-        zoneMinimap.append(cell);
-      });
-      updateZoneLayoutTools();
-      updateZoneConnectionLayer();
-    }
-
-    function updateZoneUi() {
-      const zone = zoneById(currentZoneId);
-      document.documentElement.dataset.shelterZone = zone.id;
-      document.documentElement.dataset.zoneTransitionMs = String(ZONE_TRANSITION.durationMs);
-      document.documentElement.dataset.zoneParallaxPx = String(ZONE_TRANSITION.parallaxPx);
-
-      zoneMinimap?.querySelectorAll(".zone-map-cell").forEach((cell) => {
-        const zoneId = cell.dataset.zoneId;
-        const routeable = canRouteToZone(zoneId);
-        cell.classList.toggle("is-current", zoneId === zone.id);
-        cell.classList.toggle("is-adjacent", zone.adjacent.includes(zoneId));
-        cell.classList.toggle("is-routeable", routeable);
-        cell.disabled = !zoneLayoutEditMode && zoneId !== zone.id && !routeable;
-      });
-      updateZoneConnectionLayer();
-
-      const showLivingHotspots = zone.id === "living";
-      getHotspotButtons().forEach((button) => {
-        button.classList.toggle("is-zone-hidden", !showLivingHotspots);
-        button.tabIndex = showLivingHotspots && button.classList.contains("is-focused") ? 0 : -1;
-      });
-      roomLife?.classList.toggle("is-zone-muted", !showLivingHotspots);
-
-    }
-
-    function zoneCenter(zone) {
-      return {
-        x: zone.map.x + zone.map.w / 2,
-        y: zone.map.y + zone.map.h / 2
-      };
-    }
-
-    function canMoveToZone(zoneId) {
-      if (zoneId === currentZoneId) return false;
-      return zoneById(currentZoneId).adjacent.includes(zoneId);
-    }
-
-    function findZoneRoute(fromZoneId, toZoneId) {
-      if (fromZoneId === toZoneId || !ZONES[fromZoneId] || !ZONES[toZoneId]) {
-        return null;
-      }
-      const queue = [[fromZoneId]];
-      const seen = new Set([fromZoneId]);
-      while (queue.length) {
-        const route = queue.shift();
-        const zone = zoneById(route[route.length - 1]);
-        for (const nextZoneId of zone.adjacent) {
-          if (seen.has(nextZoneId) || !ZONES[nextZoneId]) continue;
-          const nextRoute = [...route, nextZoneId];
-          if (nextZoneId === toZoneId) return nextRoute;
-          seen.add(nextZoneId);
-          queue.push(nextRoute);
-        }
-      }
-      return null;
-    }
-
-    function canRouteToZone(zoneId) {
-      if (zoneId === currentZoneId) return false;
-      return Boolean(findZoneRoute(currentZoneId, zoneId));
-    }
-
-    function clearZoneRoute() {
-      zoneRouteQueue = [];
-      zoneRouteTargetId = "";
-      document.documentElement.dataset.shelterZoneRoute = "";
-    }
-
-    function continueZoneRoute() {
-      if (zoneTransitionState || !zoneRouteQueue.length) return;
-      const nextZoneId = zoneRouteQueue.shift();
-      beginZoneTransition(nextZoneId, { preserveRoute: true });
-    }
-
-    function beginZoneRoute(targetZoneId) {
-      if (zoneTransitionState || targetZoneId === currentZoneId) return false;
-      const route = findZoneRoute(currentZoneId, targetZoneId);
-      if (!route || route.length < 2) return false;
-      zoneRouteQueue = route.slice(2);
-      zoneRouteTargetId = targetZoneId;
-      document.documentElement.dataset.shelterZoneRoute = route.join(">");
-      return beginZoneTransition(route[1], { preserveRoute: true });
-    }
-
-    function directionVectorForKey(key) {
-      const keyId = key.length === 1 ? key.toLowerCase() : key.toLowerCase();
-      if (keyId === "w" || keyId === "arrowup") return { x: 0, y: -1 };
-      if (keyId === "s" || keyId === "arrowdown") return { x: 0, y: 1 };
-      if (keyId === "a" || keyId === "arrowleft") return { x: -1, y: 0 };
-      if (keyId === "d" || keyId === "arrowright") return { x: 1, y: 0 };
-      return null;
-    }
-
-    function adjacentZoneTowardKey(key) {
-      const direction = directionVectorForKey(key);
-      if (!direction) return null;
-
-      const currentZone = zoneById(currentZoneId);
-      const currentCenter = zoneCenter(currentZone);
-      let best = null;
-      for (const adjacentId of currentZone.adjacent) {
-        const adjacentZone = zoneById(adjacentId);
-        const adjacentCenter = zoneCenter(adjacentZone);
-        const dx = adjacentCenter.x - currentCenter.x;
-        const dy = adjacentCenter.y - currentCenter.y;
-        const distance = Math.hypot(dx, dy) || 1;
-        const score = (dx / distance) * direction.x + (dy / distance) * direction.y;
-        if (!best || score > best.score) {
-          best = { zoneId: adjacentZone.id, score };
-        }
-      }
-      return best && best.score > 0.22 ? best.zoneId : null;
-    }
-
-    function finishZoneTransition(nextZoneId) {
-      currentZoneId = nextZoneId;
-      setActiveZoneSurface(zoneById(currentZoneId));
-      resetZoneTransitionSurface();
-      zoneTransitionState = null;
-      document.documentElement.dataset.shelterZoneTransition = "";
-      updateZoneUi();
-      if (zoneRouteQueue.length) {
-        window.setTimeout(continueZoneRoute, 90);
-      } else if (zoneRouteTargetId === currentZoneId) {
-        clearZoneRoute();
-      }
-    }
-
-    function beginZoneTransition(nextZoneId, options = {}) {
-      if (zoneTransitionState || nextZoneId === currentZoneId) return false;
-      if (!options.preserveRoute) clearZoneRoute();
-      const fromZone = zoneById(currentZoneId);
-      const toZone = zoneById(nextZoneId);
-      const startedAt = performance.now();
-      zoneTransitionState = { from: fromZone.id, to: toZone.id, startedAt };
-      document.documentElement.dataset.shelterZoneTransition = `${fromZone.id}>${toZone.id}`;
-      setTransitionZoneSurface(toZone);
-      const lookPoint = ZONE_LOOK_POINTS[toZone.id] || ZONE_LOOK_POINTS.living;
-      setDroneLook(lookPoint.x, lookPoint.y, "zone-transition");
-
-      const tick = (time) => {
-        if (!zoneTransitionState) return;
-        const eased = easeInOutCubic((time - startedAt) / ZONE_TRANSITION.durationMs);
-        setZoneTransitionProgress(eased);
-        if (eased >= 1) {
-          finishZoneTransition(toZone.id);
-          return;
-        }
-        zoneTransitionFrameId = requestAnimationFrame(tick);
-      };
-
-      cancelAnimationFrame(zoneTransitionFrameId);
-      zoneTransitionFrameId = requestAnimationFrame(tick);
-      return true;
-    }
-
-    function moveZoneForKey(key) {
-      const nextZoneId = adjacentZoneTowardKey(key);
-      if (!nextZoneId) return false;
-      if (zoneTransitionState) return true;
-      return beginZoneTransition(nextZoneId);
-    }
-
-    function activateCurrentZone() {
-      const zone = zoneById(currentZoneId);
-      if (zone.id === "living") {
-        activateHotspot();
-        return true;
-      }
-      if (!zone.action) return false;
-      window.SHELTER_HANDLERS[zone.action]?.();
-      return true;
-    }
-
     class ShelterAudio {
       constructor() {
         this.context = null;
         this.master = null;
         this.bgm = shelterBgmAudio;
         this.isMuted = false;
-        this.childTimer = 0;
+        this.idleTimer = 0;
         if (this.bgm) {
           this.bgm.volume = 0.42;
           this.bgm.muted = false;
@@ -2838,7 +1390,7 @@
         this.createRainBed();
         this.createWaterBed();
         this.createBulbHum();
-        this.scheduleChildMovement();
+        this.scheduleCharacterIdle();
       }
 
       startBgm() {
@@ -2932,19 +1484,18 @@
         osc.start();
       }
 
-      playChildMovement() {
+      playCharacterIdle() {
         if (!this.context || this.isMuted) return;
         const now = this.context.currentTime;
         const osc = this.context.createOscillator();
         const gain = this.context.createGain();
         const pan = this.context.createStereoPanner ? this.context.createStereoPanner() : null;
-        const point = childPoint();
         osc.type = "triangle";
         osc.frequency.setValueAtTime(220 + Math.random() * 80, now);
         gain.gain.setValueAtTime(0.0001, now);
         gain.gain.exponentialRampToValueAtTime(0.012, now + 0.025);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-        if (pan) pan.pan.value = clamp((point.x - 0.5) * 1.4, -0.75, 0.75);
+        if (pan) pan.pan.value = clamp((WORLD_ANCHORS.character.u - 0.5) * 1.4, -0.75, 0.75);
         osc.connect(gain);
         if (pan) {
           gain.connect(pan);
@@ -2956,11 +1507,29 @@
         osc.stop(now + 0.18);
       }
 
-      scheduleChildMovement() {
-        window.clearTimeout(this.childTimer);
-        this.childTimer = window.setTimeout(() => {
-          this.playChildMovement();
-          this.scheduleChildMovement();
+      playTelemetryTick() {
+        if (!this.context || !this.master || this.isMuted) return;
+        const now = this.context.currentTime;
+        const osc = this.context.createOscillator();
+        const gain = this.context.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(1240, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.018, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(this.master);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+
+      scheduleCharacterIdle() {
+        // Rebound from the old child-movement scheduler: a soft servo tick on
+        // the character's idle rhythm, panned toward her world anchor.
+        window.clearTimeout(this.idleTimer);
+        this.idleTimer = window.setTimeout(() => {
+          this.playCharacterIdle();
+          this.scheduleCharacterIdle();
         }, 6200 + Math.random() * 6800);
       }
 
@@ -3602,7 +2171,7 @@
         document.body.classList.remove("is-shelter-dialogue-active");
         document.documentElement.dataset.activeShelterDialogue = "";
         document.documentElement.dataset.shelterDialogueAlpha = "";
-        childActor.dataset.emotion = "";
+        characterLayer.dataset.emotion = "";
         return;
       }
       const choicesVisible = canRevealShelterDialogueChoices();
@@ -3610,7 +2179,7 @@
       document.documentElement.dataset.activeShelterDialogue = active
         ? (choicesVisible ? "choices" : shelterDialogueState.mode)
         : "";
-      childActor.dataset.emotion = active ? shelterDialogueState.emotion : "";
+      characterLayer.dataset.emotion = active ? shelterDialogueState.emotion : "";
       if (!active) {
         return;
       }
@@ -3841,11 +2410,7 @@
       }
       shelterDialogueState = createShelterDialogueState();
       renderShelterDialogue();
-      if (currentZoneId === "living") {
-        setFocusedHotspot(focusedIndex, true);
-      } else {
-        updateZoneUi();
-      }
+      heldKeys.clear();
     }
 
     function closeShelterDialogue(force = false) {
@@ -3942,9 +2507,11 @@
       const params = new URLSearchParams(window.location.search);
       const entry = params.get("entry") || "";
       if (entry !== "new" && entry !== "return") return;
-      const delay = params.get("arrival") === SHELTER_ARRIVAL.queryValue
+      const baseDelay = params.get("arrival") === SHELTER_ARRIVAL.queryValue
         ? SHELTER_ARRIVAL.holdMs + SHELTER_ARRIVAL.fadeMs + 120
         : 260;
+      // Hold auto events until the first-run drone-cam sequence has finished.
+      const delay = baseDelay + (hasSeenShelter() ? 0 : INTRO_TOTAL_MS);
       window.setTimeout(() => {
         if (!activePanel && !shelterDialogueState.active) {
           startShelterDialogue({ autoOnly: true });
@@ -4084,6 +2651,7 @@
       `;
       modal.classList.add("is-open");
       modal.setAttribute("aria-hidden", "false");
+      document.body.classList.add("is-panel-open");
       document.documentElement.dataset.activeShelterPanel = "WORKSHOP";
       panelBody.querySelectorAll("[data-workshop-action='attach']").forEach((button) => {
         button.addEventListener("click", () => {
@@ -4142,244 +2710,580 @@
     }
 
     function setupShelterBackground() {
-      if (!shelterBgImage) return;
-      shelterBgImage.onload = () => {
-        document.documentElement.dataset.shelterBackground = "asset:shelter_bg.png";
-        document.documentElement.dataset.assetFallback = "asset:shelter_bg.png";
-        if (currentZoneId === "living") setActiveZoneSurface(ZONES.living);
-      };
-      shelterBgImage.onerror = () => {
-        shelterBgImage.hidden = true;
-        document.documentElement.dataset.shelterBackground = "missing:shelter_bg.png";
-        document.documentElement.dataset.assetFallback = "missing:shelter_bg.png";
-        if (currentZoneId === "living") setActiveZoneSurface({
-          ...ZONES.living,
-          kind: "placeholder",
-          placeholderTitle: "LIVING",
-          placeholderSubtitle: "missing shelter_bg.png; using placeholder"
-        });
-      };
-      shelterBgImage.src = ART_HOOKS.shelter.backgroundSrc;
-    }
-
-    function createDustMotes() {
-      if (!roomLife || roomLife.dataset.dustReady === "true") return;
-      for (let i = 0; i < 26; i += 1) {
-        const mote = document.createElement("span");
-        mote.className = "dust-mote";
-        mote.style.left = `${18 + Math.random() * 62}%`;
-        mote.style.top = `${22 + Math.random() * 58}%`;
-        mote.style.setProperty("--dust-dur", `${10 + Math.random() * 13}s`);
-        mote.style.setProperty("--dust-delay", `${-Math.random() * 16}s`);
-        roomLife.append(mote);
+      if (droneWorldBg) {
+        droneWorldBg.onload = () => {
+          if (droneWorldBg.naturalWidth > 0 && droneWorldBg.naturalHeight > 0) {
+            world.aspect = droneWorldBg.naturalWidth / droneWorldBg.naturalHeight;
+          }
+          world.ready = true;
+          layoutWorld();
+          document.documentElement.dataset.shelterBackground = "asset:shelter_bg.png";
+          document.documentElement.dataset.assetFallback = "asset:shelter_bg.png";
+        };
+        droneWorldBg.onerror = () => {
+          droneWorldBg.hidden = true;
+          world.ready = true;
+          layoutWorld();
+          document.documentElement.dataset.shelterBackground = "missing:shelter_bg.png";
+          document.documentElement.dataset.assetFallback = "missing:shelter_bg.png";
+        };
+        droneWorldBg.src = ART_HOOKS.shelter.backgroundSrc;
       }
-      roomLife.dataset.dustReady = "true";
+      if (characterImage) {
+        characterImage.onload = () => {
+          document.documentElement.dataset.shelterCharacterArt = "asset:character-slot";
+        };
+        characterImage.onerror = () => {
+          characterImage.hidden = true;
+          document.documentElement.dataset.shelterCharacterArt = "missing:character-slot";
+        };
+        characterImage.src = ART_HOOKS.shelter.characterSrc;
+      }
     }
 
-    function showChildLine(text, duration = 2600) {
-      if (!text || !childAmbientLine) return;
-      window.clearTimeout(childLineTimer);
-      childAmbientLine.textContent = text;
-      childAmbientLine.classList.add("is-visible");
-      document.documentElement.dataset.childAmbientLine = text;
-      childLineTimer = window.setTimeout(() => {
-        childAmbientLine.classList.remove("is-visible");
-        document.documentElement.dataset.childAmbientLine = "";
+    // ── VIRTUAL DRONE STATE ──────────────────────────────────────
+    // camera.u/v = image-UV point currently centered on screen.
+    // camera.forward = W/S travel in meters (mapped linearly onto zoom).
+    const world = { w: 1920, h: 1080, aspect: 16 / 9, ready: false };
+    const camera = {
+      // Spawn framing: locked on her aim point at SPAWN_FORWARD_M (=> 0.6m).
+      u: WORLD_ANCHORS.character.u,
+      v: WORLD_ANCHORS.character.v + WORLD_ANCHORS.character.aimOffsetV,
+      vu: 0,
+      vv: 0,
+      forward: SPAWN_FORWARD_M,
+      vf: 0,
+      locked: false
+    };
+    const heldKeys = new Set();
+    const inputState = { lastInputAt: performance.now() };
+    const targetRuntime = {
+      character: { onFrame: true, markerVisible: false },
+      bench: { onFrame: true, markerVisible: false }
+    };
+    let dragState = null;
+    let glanceState = null;
+    let droneFrameId = 0;
+    let lastFrameAt = 0;
+    let lastMeterUpdateAt = 0;
+    const viewportSize = { w: 0, h: 0 };
+
+    // prefers-reduced-motion => stiffer damping, less drift/inertia.
+    const PAN_ACCEL = REDUCED_MOTION ? 2.4 : 1.8;   // uv/s^2 (terminal = accel/damping)
+    const PAN_DAMPING = REDUCED_MOTION ? 14 : 5.2;
+    const FWD_ACCEL = REDUCED_MOTION ? 4.8 : 3.4;   // m/s^2
+    const FWD_DAMPING = REDUCED_MOTION ? 14 : 5.6;
+
+    function zoomForForward(forward) {
+      return ZOOM_MIN + (ZOOM_MAX - ZOOM_MIN) * clamp(forward / FORWARD_MAX_M, 0, 1);
+    }
+
+    function currentZoom() {
+      return zoomForForward(camera.forward);
+    }
+
+    function layoutWorld() {
+      const vw = window.innerWidth || 1;
+      const vh = window.innerHeight || 1;
+      const coverW = Math.max(vw, vh * world.aspect);
+      world.w = coverW * WORLD_OVERSCAN;
+      world.h = world.w / world.aspect;
+      droneWorld.style.width = `${world.w.toFixed(1)}px`;
+      droneWorld.style.height = `${world.h.toFixed(1)}px`;
+
+      const anchorChar = WORLD_ANCHORS.character;
+      const anchorBench = WORLD_ANCHORS.bench;
+      const charX = anchorChar.u * world.w;
+      const charY = anchorChar.v * world.h;
+      const charH = world.h * CHARACTER_HEIGHT_RATIO;
+      characterLayer.style.left = `${charX.toFixed(1)}px`;
+      characterLayer.style.top = `${charY.toFixed(1)}px`;
+      characterImage.style.height = `${charH.toFixed(1)}px`;
+
+      talkPrompt.style.left = `${(charX + charH * 0.46).toFixed(1)}px`;
+      talkPrompt.style.top = `${(charY - charH * 0.62).toFixed(1)}px`;
+      benchPrompt.style.left = `${(anchorBench.u * world.w).toFixed(1)}px`;
+      benchPrompt.style.top = `${(anchorBench.v * world.h - world.h * 0.06).toFixed(1)}px`;
+      clampCamera();
+      applyWorldTransform();
+    }
+
+    function clampCamera() {
+      // Pan clamp: only the central ~65% of the art may sit at screen center,
+      // AND the image edge may never cross into the viewport.
+      const zoom = currentZoom();
+      const halfU = (window.innerWidth / 2) / Math.max(1, world.w * zoom);
+      const halfV = (window.innerHeight / 2) / Math.max(1, world.h * zoom);
+      const minU = Math.max(PAN_CENTER_MARGIN, halfU);
+      const maxU = Math.min(1 - PAN_CENTER_MARGIN, 1 - halfU);
+      const minV = Math.max(PAN_CENTER_MARGIN, halfV);
+      const maxV = Math.min(1 - PAN_CENTER_MARGIN, 1 - halfV);
+      const nextU = minU > maxU ? 0.5 : clamp(camera.u, minU, maxU);
+      const nextV = minV > maxV ? 0.5 : clamp(camera.v, minV, maxV);
+      if (nextU !== camera.u) camera.vu = 0;
+      if (nextV !== camera.v) camera.vv = 0;
+      camera.u = nextU;
+      camera.v = nextV;
+    }
+
+    function worldTranslation() {
+      const zoom = currentZoom();
+      return {
+        zoom,
+        tx: window.innerWidth / 2 - camera.u * world.w * zoom,
+        ty: window.innerHeight / 2 - camera.v * world.h * zoom
+      };
+    }
+
+    function applyWorldTransform() {
+      // One direct style write per frame. No CSS transition on #droneWorld and
+      // no documentElement CSS-var indirection (spec: performance).
+      const { zoom, tx, ty } = worldTranslation();
+      droneWorld.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${zoom.toFixed(4)})`;
+    }
+
+    function anchorAimV(anchor) {
+      return anchor.v + (Number(anchor.aimOffsetV) || 0);
+    }
+
+    function anchorScreenPos(anchor) {
+      const { zoom, tx, ty } = worldTranslation();
+      return {
+        x: anchor.u * world.w * zoom + tx,
+        y: anchorAimV(anchor) * world.h * zoom + ty
+      };
+    }
+
+    function anchorDistanceMeters(anchor) {
+      const axial = Math.max(MIN_AXIAL_M, anchor.depth - camera.forward);
+      const planar = Math.hypot(
+        (camera.u - anchor.u) * ROOM_METERS.x,
+        (camera.v - anchorAimV(anchor)) * ROOM_METERS.y
+      );
+      return Math.hypot(axial, planar);
+    }
+
+    function formatMeters(distance) {
+      const safe = clamp(Number(distance) || 0, 0, 99.9);
+      const whole = Math.floor(safe);
+      const tenth = Math.floor((safe - whole) * 10);
+      return `${String(whole).padStart(2, "0")}.${tenth}m`;
+    }
+
+    function isTargetReached(targetId) {
+      try {
+        return localStorage.getItem(TARGET_REACHED_KEY_PREFIX + targetId) === "1";
+      } catch {
+        return false;
+      }
+    }
+
+    function markTargetReached(targetId) {
+      try {
+        localStorage.setItem(TARGET_REACHED_KEY_PREFIX + targetId, "1");
+      } catch {}
+    }
+
+    function isAnchorOnFrame(anchor) {
+      const pos = anchorScreenPos(anchor);
+      return pos.x > EDGE_MARGIN_PX && pos.x < window.innerWidth - EDGE_MARGIN_PX
+        && pos.y > EDGE_MARGIN_PX && pos.y < window.innerHeight - EDGE_MARGIN_PX;
+    }
+
+    function pulseEdgeMarker(targetId) {
+      const marker = edgeMarkers[targetId];
+      if (!marker) return;
+      marker.classList.remove("is-pulse");
+      void marker.offsetWidth; // restart the 1s pulse animation
+      marker.classList.add("is-pulse");
+      window.setTimeout(() => marker.classList.remove("is-pulse"), 1100);
+    }
+
+    function updateEdgeMarker(targetId, anchor, distance, onFrame) {
+      const marker = edgeMarkers[targetId];
+      if (!marker) return;
+      const runtime = targetRuntime[targetId];
+      if (onFrame) {
+        if (runtime.markerVisible) {
+          runtime.markerVisible = false;
+          marker.classList.remove("is-visible");
+        }
+        return;
+      }
+      const pos = anchorScreenPos(anchor);
+      const onLeft = pos.x < window.innerWidth / 2;
+      marker.classList.toggle("is-left", onLeft);
+      marker.classList.toggle("is-right", !onLeft);
+      marker.style.top = `${clamp(pos.y, 64, window.innerHeight - 96).toFixed(0)}px`;
+      const glyph = onLeft ? "◂" : "▸";
+      // Once a target has been reached, degrade the label to glyph + distance.
+      marker.textContent = isTargetReached(targetId)
+        ? `${glyph} ${formatMeters(distance)}`
+        : `${glyph} ${anchor.label} ${formatMeters(distance)}`;
+      if (!runtime.markerVisible) {
+        runtime.markerVisible = true;
+        marker.classList.add("is-visible");
+      }
+    }
+
+    function isModalBlocking() {
+      return Boolean(shelterDialogueState.active || activePanel);
+    }
+
+    function updatePrompts(distances) {
+      const blocked = isModalBlocking();
+      const talkVisible = !blocked && distances.character <= TALK_RADIUS_M;
+      const benchVisible = !blocked && distances.bench <= REPAIR_RADIUS_M;
+      talkPrompt.classList.toggle("is-visible", talkVisible);
+      benchPrompt.classList.toggle("is-visible", benchVisible);
+      document.documentElement.dataset.talkPromptVisible = String(talkVisible);
+      document.documentElement.dataset.benchPromptVisible = String(benchVisible);
+    }
+
+    function showCharacterLine(text, duration = 2600) {
+      if (!text || !characterLine) return;
+      window.clearTimeout(characterLineTimer);
+      characterLine.textContent = text;
+      characterLine.classList.add("is-visible");
+      document.documentElement.dataset.characterAmbientLine = text;
+      characterLineTimer = window.setTimeout(() => {
+        characterLine.classList.remove("is-visible");
+        document.documentElement.dataset.characterAmbientLine = "";
       }, duration);
     }
 
-    function setChildBehavior(index, reason = "loop") {
-      childBehaviorIndex = (index + CHILD_BEHAVIORS.length) % CHILD_BEHAVIORS.length;
-      const behavior = CHILD_BEHAVIORS[childBehaviorIndex];
-      document.documentElement.style.setProperty("--child-x", `${behavior.x}%`);
-      document.documentElement.style.setProperty("--child-y", `${behavior.y}%`);
-      childActor.dataset.behavior = behavior.id;
-      document.documentElement.dataset.childBehavior = behavior.id;
-
-      if (reason === "loop" && behavior.line && Math.random() > 0.38) {
-        window.setTimeout(() => showChildLine(behavior.line, 2300), 1200);
-      }
-      shelterAudio.playChildMovement();
-    }
-
-    function scheduleNextChildBehavior() {
-      window.clearTimeout(childBehaviorTimer);
-      const behavior = CHILD_BEHAVIORS[childBehaviorIndex] || CHILD_BEHAVIORS[0];
-      childBehaviorTimer = window.setTimeout(() => {
-        setChildBehavior(childBehaviorIndex + 1, "loop");
-        scheduleNextChildBehavior();
-      }, behavior.duration);
-    }
-
-    function startChildLifeLoop() {
-      setChildBehavior(4, "arrival");
-      scheduleNextChildBehavior();
-    }
-
-    function setDroneLook(x, y, source = "pointer") {
-      droneLook.x = clamp(x, 0.02, 0.98);
-      droneLook.y = clamp(y, 0.02, 0.98);
-      droneLook.source = source;
-      if (source !== "idle-drift") {
-        droneLook.lastMovedAt = performance.now();
-      }
-
-      const driftX = (0.5 - droneLook.x) * ZONE_TRANSITION.parallaxPx;
-      const driftY = (0.5 - droneLook.y) * (ZONE_TRANSITION.parallaxPx * 0.66);
-      const nearScale = ZONE_TRANSITION.nearParallaxPx / ZONE_TRANSITION.parallaxPx;
-      const droneX = (droneLook.x - 0.5) * ZONE_TRANSITION.droneMovePx;
-      const droneY = (droneLook.y - 0.5) * (ZONE_TRANSITION.droneMovePx * 0.46);
-      const droneScale = 1 + (droneLook.y - 0.5) * ZONE_TRANSITION.droneScaleRange;
-      document.documentElement.style.setProperty("--room-drift-x", `${driftX.toFixed(2)}px`);
-      document.documentElement.style.setProperty("--room-drift-y", `${driftY.toFixed(2)}px`);
-      document.documentElement.style.setProperty("--near-drift-x", `${(driftX * nearScale).toFixed(2)}px`);
-      document.documentElement.style.setProperty("--near-drift-y", `${(driftY * nearScale).toFixed(2)}px`);
-      document.documentElement.style.setProperty("--drone-x", `${droneX.toFixed(2)}px`);
-      document.documentElement.style.setProperty("--drone-y", `${droneY.toFixed(2)}px`);
-      document.documentElement.style.setProperty("--drone-scale", droneScale.toFixed(3));
-      document.documentElement.dataset.droneLook = `${droneLook.x.toFixed(3)},${droneLook.y.toFixed(3)}`;
-      updatePresence();
-    }
-
-    function setDroneLookToHotspot(index, source = "focus") {
-      const hotspot = HOTSPOTS[(index + HOTSPOTS.length) % HOTSPOTS.length];
-      const point = hotspotPoint(hotspot);
-      setDroneLook(point.x, point.y, source);
-    }
-
-    function updatePresence() {
-      const buttons = getHotspotButtons();
-      let nearest = null;
-      let nearestDistance = Infinity;
-      HOTSPOTS.forEach((hotspot, index) => {
-        const distance = distance2d(droneLook, hotspotPoint(hotspot));
-        if (distance < nearestDistance) {
-          nearest = { hotspot, index, distance };
-          nearestDistance = distance;
-        }
-      });
-
-      const nearThreshold = 0.145;
-      droneLook.nearestHotspotId = nearest && nearest.distance < nearThreshold ? nearest.hotspot.id : "";
-      buttons.forEach((button, index) => {
-        const isNear = Boolean(nearest && nearest.index === index && nearest.distance < nearThreshold);
-        button.classList.toggle("is-near", isNear);
-      });
-      document.documentElement.dataset.nearestHotspot = droneLook.nearestHotspotId;
-
-      const child = childPoint();
-      const childDx = clamp((droneLook.x - child.x) * 42, -7, 7);
-      const childDy = clamp((droneLook.y - child.y) * 34, -4, 5);
-      document.documentElement.style.setProperty("--child-gaze-x", `${childDx.toFixed(2)}px`);
-      document.documentElement.style.setProperty("--child-gaze-y", `${childDy.toFixed(2)}px`);
-      document.documentElement.dataset.childGaze = `${childDx.toFixed(2)},${childDy.toFixed(2)}`;
-
-      const childDistance = distance2d(droneLook, child);
-      const focusedHotspot = HOTSPOTS[focusedIndex];
-      const isChildFocused = focusedHotspot?.id === "child" || droneLook.nearestHotspotId === "child";
-      const isAware = childDistance < 0.18 || isChildFocused;
-      childActor.classList.toggle("is-aware", isAware);
-      document.documentElement.dataset.childAware = String(isAware);
-
+    function maybeShowReactiveLine(distance) {
+      // She notices the drone getting close (keeps Fact 1·2 alive for free).
+      if (isModalBlocking() || distance > 0.9) return;
       const now = performance.now();
-      if (isAware && now - lastReactiveLineAt > 9000) {
-        lastReactiveLineAt = now;
-        const line = CHILD_REACTIVE_LINES[Math.floor(Math.random() * CHILD_REACTIVE_LINES.length)];
-        showChildLine(line, 2600);
+      if (now - lastReactiveLineAt < 9000) return;
+      lastReactiveLineAt = now;
+      const line = CHARACTER_REACTIVE_LINES[Math.floor(Math.random() * CHARACTER_REACTIVE_LINES.length)];
+      showCharacterLine(line, 2600);
+    }
+
+    function pulseDistanceMeter() {
+      distanceMeter.classList.remove("is-pulse");
+      void distanceMeter.offsetWidth;
+      distanceMeter.classList.add("is-pulse");
+      window.setTimeout(() => distanceMeter.classList.remove("is-pulse"), 800);
+    }
+
+    function pulseCharacterMarker() {
+      characterLayer.classList.remove("is-pulse");
+      void characterLayer.offsetWidth;
+      characterLayer.classList.add("is-pulse");
+      window.setTimeout(() => characterLayer.classList.remove("is-pulse"), 800);
+      if (targetRuntime.character.markerVisible) {
+        pulseEdgeMarker("character");
       }
     }
 
-    function startRoomLifeLoop() {
-      if (roomLifeFrameId) return;
-      const tick = (time) => {
-        const idleDriftX = Math.sin(time * 0.00022) * 0.008;
-        const idleDriftY = Math.cos(time * 0.00018) * 0.006;
-        if (performance.now() - droneLook.lastMovedAt > 2400) {
-          setDroneLook(0.5 + idleDriftX, 0.5 + idleDriftY, "idle-drift");
-        } else {
-          updatePresence();
-        }
-        roomLifeFrameId = requestAnimationFrame(tick);
+    function stopCameraMotion() {
+      camera.vu = 0;
+      camera.vv = 0;
+      camera.vf = 0;
+    }
+
+    function openTalk() {
+      markTargetReached("character");
+      heldKeys.clear();
+      stopCameraMotion();
+      talkToChild();
+    }
+
+    function openBench() {
+      markTargetReached("bench");
+      heldKeys.clear();
+      stopCameraMotion();
+      openRepair();
+    }
+
+    function interact() {
+      if (isModalBlocking()) return false;
+      if (anchorDistanceMeters(WORLD_ANCHORS.character) <= TALK_RADIUS_M) {
+        openTalk();
+        return true;
+      }
+      if (anchorDistanceMeters(WORLD_ANCHORS.bench) <= REPAIR_RADIUS_M) {
+        openBench();
+        return true;
+      }
+      return false;
+    }
+
+    function readMovementAxis() {
+      // ←→ / A·D pan horizontal, ↑↓ pan vertical, W/S forward·back.
+      const x = (heldKeys.has("arrowright") || heldKeys.has("d") ? 1 : 0)
+        - (heldKeys.has("arrowleft") || heldKeys.has("a") ? 1 : 0);
+      const y = (heldKeys.has("arrowdown") ? 1 : 0) - (heldKeys.has("arrowup") ? 1 : 0);
+      const f = (heldKeys.has("w") ? 1 : 0) - (heldKeys.has("s") ? 1 : 0);
+      return { x, y, f };
+    }
+
+    function updateAutoReframe(now, dtSec, charOnFrame) {
+      // Lost-target recovery: she is off-frame + no input for 4-5s => the drone
+      // slowly re-aims at her (diegetic "target lock" / idle beat).
+      if (introState.active || camera.locked || isModalBlocking()) return;
+      if (charOnFrame || heldKeys.size || dragState) return;
+      if (now - inputState.lastInputAt < AUTO_REFRAME_IDLE_MS) return;
+      const rate = REDUCED_MOTION ? 2.4 : 0.9;
+      const k = 1 - Math.exp(-rate * dtSec);
+      camera.u += (WORLD_ANCHORS.character.u - camera.u) * k;
+      camera.v += (anchorAimV(WORLD_ANCHORS.character) - camera.v) * k;
+      camera.vu = 0;
+      camera.vv = 0;
+    }
+
+    function updateProximity(now) {
+      const distances = {
+        character: anchorDistanceMeters(WORLD_ANCHORS.character),
+        bench: anchorDistanceMeters(WORLD_ANCHORS.bench)
       };
-      roomLifeFrameId = requestAnimationFrame(tick);
-    }
+      const onFrame = {
+        character: isAnchorOnFrame(WORLD_ANCHORS.character),
+        bench: isAnchorOnFrame(WORLD_ANCHORS.bench)
+      };
 
-    // MOUSE: each object is a real button, so hover/click and accessibility
-    // focus use the same hotspot definitions.
-    function createHotspotButton(hotspot, index) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "hotspot";
-      button.dataset.hotspotId = hotspot.id;
-      button.dataset.handler = hotspot.handler;
-      button.dataset.label = hotspot.label;
-      button.style.left = `${hotspot.x}%`;
-      button.style.top = `${hotspot.y}%`;
-      button.style.width = `clamp(44px, ${hotspot.w}vmin, ${hotspot.w * 7}px)`;
-      button.style.height = `clamp(44px, ${hotspot.h}vmin, ${hotspot.h * 7}px)`;
-      button.setAttribute("aria-label", hotspot.label);
-
-      button.addEventListener("pointerdown", () => setFocusedHotspot(index, false));
-      button.addEventListener("focus", () => setFocusedHotspot(index, false));
-      button.addEventListener("click", () => activateHotspot(index));
-      return button;
-    }
-
-    function renderHotspots() {
-      hotspotLayer.innerHTML = "";
-      HOTSPOTS.forEach((hotspot, index) => {
-        hotspotLayer.append(createHotspotButton(hotspot, index));
-      });
-      setFocusedHotspot(0, false);
-      document.documentElement.dataset.hotspotCount = String(HOTSPOTS.length);
-    }
-
-    function getHotspotButtons() {
-      return Array.from(hotspotLayer.querySelectorAll(".hotspot"));
-    }
-
-    function setFocusedHotspot(index, shouldFocus = true) {
-      focusedIndex = (index + HOTSPOTS.length) % HOTSPOTS.length;
-      getHotspotButtons().forEach((button, buttonIndex) => {
-        button.classList.toggle("is-focused", buttonIndex === focusedIndex);
-        button.tabIndex = buttonIndex === focusedIndex ? 0 : -1;
-      });
-      if (shouldFocus) {
-        getHotspotButtons()[focusedIndex]?.focus();
+      // Frame-exit pulse: fire the moment a target leaves the frame.
+      for (const targetId of ["character", "bench"]) {
+        const runtime = targetRuntime[targetId];
+        if (runtime.onFrame && !onFrame[targetId]) {
+          updateEdgeMarker(targetId, WORLD_ANCHORS[targetId], distances[targetId], false);
+          pulseEdgeMarker(targetId);
+        }
+        runtime.onFrame = onFrame[targetId];
       }
-      setDroneLookToHotspot(focusedIndex, shouldFocus ? "keyboard-focus" : "focus");
-      document.documentElement.dataset.focusedHotspot = HOTSPOTS[focusedIndex]?.id || "";
+
+      updatePrompts(distances);
+      maybeShowReactiveLine(distances.character);
+
+      // 10Hz text lane: distance meter + edge marker labels/positions.
+      if (now - lastMeterUpdateAt >= METER_UPDATE_MS) {
+        lastMeterUpdateAt = now;
+        const nearestId = distances.character <= distances.bench ? "character" : "bench";
+        distanceMeter.textContent = formatMeters(distances[nearestId]);
+        updateEdgeMarker("character", WORLD_ANCHORS.character, distances.character, onFrame.character);
+        updateEdgeMarker("bench", WORLD_ANCHORS.bench, distances.bench, onFrame.bench);
+        document.documentElement.dataset.nearestTarget = nearestId;
+        document.documentElement.dataset.characterDistanceM = distances.character.toFixed(2);
+        document.documentElement.dataset.benchDistanceM = distances.bench.toFixed(2);
+        document.documentElement.dataset.droneCamera = `${camera.u.toFixed(3)},${camera.v.toFixed(3)},${currentZoom().toFixed(3)}`;
+      }
     }
 
-    function activateHotspot(index = focusedIndex) {
-      const hotspot = HOTSPOTS[(index + HOTSPOTS.length) % HOTSPOTS.length];
-      window.SHELTER_HANDLERS[hotspot.handler]();
+    function droneFrame(now) {
+      const dtSec = Math.min(0.05, Math.max(0.001, (now - (lastFrameAt || now)) / 1000));
+      lastFrameAt = now;
+
+      // Self-heal: relayout if the viewport changed without a resize event
+      // (background-tab boots, dev panels, orientation quirks).
+      if (window.innerWidth !== viewportSize.w || window.innerHeight !== viewportSize.h) {
+        viewportSize.w = window.innerWidth;
+        viewportSize.h = window.innerHeight;
+        layoutWorld();
+      }
+
+      if (!camera.locked && !isModalBlocking()) {
+        const axis = readMovementAxis();
+        camera.vu += axis.x * PAN_ACCEL * dtSec;
+        camera.vv += axis.y * PAN_ACCEL * dtSec;
+        camera.vf += axis.f * FWD_ACCEL * dtSec;
+      }
+      const panDecay = Math.exp(-PAN_DAMPING * dtSec);
+      const fwdDecay = Math.exp(-FWD_DAMPING * dtSec);
+      camera.vu *= panDecay;
+      camera.vv *= panDecay;
+      camera.vf *= fwdDecay;
+      camera.u += camera.vu * dtSec;
+      camera.v += camera.vv * dtSec;
+      camera.forward += camera.vf * dtSec;
+      if (camera.forward <= 0 || camera.forward >= FORWARD_MAX_M) {
+        camera.forward = clamp(camera.forward, 0, FORWARD_MAX_M);
+        camera.vf = 0;
+      }
+
+      // Handover beat: scripted 0.5s bench glance and return.
+      if (glanceState) {
+        const t = (now - glanceState.startedAt) / glanceState.durationMs;
+        if (heldKeys.size || dragState) {
+          glanceState = null; // player took over — drop the beat, no snap
+        } else if (t >= 1) {
+          camera.u = glanceState.baseU;
+          camera.v = glanceState.baseV;
+          glanceState = null;
+        } else {
+          const wave = Math.sin(Math.PI * clamp(t, 0, 1));
+          camera.u = glanceState.baseU + glanceState.ampU * wave;
+          camera.v = glanceState.baseV + glanceState.ampV * wave;
+        }
+      }
+
+      const charOnFrame = isAnchorOnFrame(WORLD_ANCHORS.character);
+      updateAutoReframe(now, dtSec, charOnFrame);
+      clampCamera();
+      applyWorldTransform();
+      updateProximity(now);
+      droneFrameId = requestAnimationFrame(droneFrame);
     }
 
-    // STEP 1 HANDLER STUB: later steps replace these empty panels with real
-    // repair, expedition, records, sleep, dialogue, window, and plant screens.
-    function openStubPanel(title, extraHtml = "") {
-      activePanel = title;
-      panelTitle.textContent = `${title} — (not built)`;
-      panelBody.className = "panel-body";
-      panelBody.innerHTML = extraHtml || "<div>STEP 1 shell stub.</div>";
-      modal.classList.add("is-open");
-      modal.setAttribute("aria-hidden", "false");
-      closePanelButton.focus();
-      document.documentElement.dataset.activeShelterPanel = title;
-      console.log("shelter panel:", title);
+    function startDroneLoop() {
+      if (droneFrameId) return;
+      lastFrameAt = performance.now();
+      droneFrameId = requestAnimationFrame(droneFrame);
+    }
+
+    function noteUserInput() {
+      inputState.lastInputAt = performance.now();
+      if (camera.locked) {
+        // FIRST-RUN skip semantics: any input releases ONLY the camera lock.
+        // Subtitle keeps its >=4s life; the key hint runs its own cycle.
+        releaseCameraLock("input");
+      }
+    }
+
+    // ── FIRST-RUN SEQUENCE (gate: localStorage['sp.shelterSeen']) ─
+    const introState = {
+      active: false,
+      startedAt: 0,
+      subtitleShownAt: 0,
+      subtitleDone: false,
+      hintStarted: false,
+      glanceDone: false,
+      completed: false,
+      timers: []
+    };
+
+    function hasSeenShelter() {
+      try {
+        return localStorage.getItem(SHELTER_SEEN_KEY) === "1";
+      } catch {
+        return true; // storage blocked => never trap the player in the intro
+      }
+    }
+
+    function markShelterSeen() {
+      try {
+        localStorage.setItem(SHELTER_SEEN_KEY, "1");
+      } catch {}
+    }
+
+    function introTimer(fn, ms) {
+      introState.timers.push(window.setTimeout(fn, ms));
+    }
+
+    function beginFirstRunSequence() {
+      introState.active = true;
+      introState.startedAt = performance.now();
+      camera.locked = true; // locked on her at 0.6m — talk prompt already visible
+      document.documentElement.dataset.shelterIntro = "running";
+
+      // 0-1s: chrome boots in order REC → link → BAT → meter.
+      // (CAM_01 telemetry + amber GO stay visible from t=0 per plan §5.)
+      chromeBootItems.forEach((item) => item?.classList.add("is-boot-hidden"));
+      chromeBootItems.forEach((item, index) => {
+        introTimer(() => item?.classList.remove("is-boot-hidden"), 120 + index * 240);
+      });
+
+      // 1-5s: father subtitle in its own chrome-edge element.
+      introTimer(() => {
+        droneSubtitle.textContent = FIRST_RUN_SUBTITLE;
+        droneSubtitle.classList.add("is-visible");
+        introState.subtitleShownAt = performance.now();
+        document.documentElement.dataset.shelterIntro = "subtitle";
+        // VOICE HOOK: play the father's drone line here through the existing
+        // audio unlock flow (shelterAudio.ensureStarted() runs on the first
+        // key/pointer gesture). assets/voice/shelter/** currently only holds
+        // TYPE-07A's (the child's) Aivis/SBV2 voice bank — there is no father
+        // clip yet, so nothing is played. When one lands, e.g.
+        // assets/voice/shelter/father/drone-intro-01.wav:
+        //   const fatherVoice = new Audio("assets/voice/shelter/father/drone-intro-01.wav");
+        //   fatherVoice.volume = 0.8;
+        //   fatherVoice.play().catch(() => { /* replays after audio unlock */ });
+      }, 1000);
+
+      // 5s: subtitle fade (>=4s life enforced, fade — never cut), then key hint.
+      introTimer(() => finishIntroSubtitle(), 5000);
+
+      // ~2s: control handover even without input (input only releases earlier).
+      introTimer(() => releaseCameraLock("auto"), 2000);
+    }
+
+    function finishIntroSubtitle() {
+      if (introState.subtitleDone) return;
+      const age = performance.now() - (introState.subtitleShownAt || performance.now());
+      if (age < 4000) {
+        introTimer(() => finishIntroSubtitle(), 4000 - age);
+        return;
+      }
+      introState.subtitleDone = true;
+      droneSubtitle.classList.remove("is-visible"); // 600ms CSS fade-out
+      introTimer(() => startKeyHint(), 700);
+    }
+
+    function startKeyHint() {
+      if (introState.hintStarted) return;
+      introState.hintStarted = true;
+      document.documentElement.dataset.shelterIntro = "key-hint";
+      droneKeyHint.classList.add("is-blinking"); // exactly 2 cycles via CSS
+      droneKeyHint.addEventListener("animationend", () => completeIntro(), { once: true });
+      // Safety net if the animation never fires (e.g. reduced-motion overrides).
+      introTimer(() => completeIntro(), 3200);
+    }
+
+    function completeIntro() {
+      if (introState.completed) return;
+      introState.completed = true;
+      introState.active = false;
+      droneKeyHint.remove(); // 2 blink cycles done — never shown again
+      markShelterSeen();
+      releaseCameraLock("intro-complete");
+      document.documentElement.dataset.shelterIntro = "done";
+    }
+
+    function releaseCameraLock(reason) {
+      if (!camera.locked) return;
+      camera.locked = false;
+      document.documentElement.dataset.droneCamLock = `released:${reason}`;
+      // Handover beat: bench glance (0.5s drift + return) + one marker pulse
+      // + telemetry tick. Runs once only.
+      if (!introState.glanceDone) {
+        introState.glanceDone = true;
+        pulseEdgeMarker("bench");
+        shelterAudio.playTelemetryTick();
+        if (!REDUCED_MOTION) {
+          const du = WORLD_ANCHORS.bench.u - camera.u;
+          const dv = WORLD_ANCHORS.bench.v - camera.v;
+          const norm = Math.hypot(du, dv) || 1;
+          glanceState = {
+            startedAt: performance.now(),
+            durationMs: 500,
+            baseU: camera.u,
+            baseV: camera.v,
+            ampU: du / norm * 0.045,
+            ampV: dv / norm * 0.03
+          };
+        }
+      }
+    }
+
+    function setupChrome() {
+      // BAT: exactly one bar + one number. Value frozen from the save — looking
+      // around the shelter never drains it (no ticking).
+      const battery = clamp(Math.round(Number(saveState.battery ?? 82)) || 82, 1, 100);
+      batteryFill.style.width = `${battery}%`;
+      batteryText.textContent = `BAT ${battery}%`;
+      document.documentElement.dataset.shelterBattery = String(battery);
+      distanceMeter.textContent = formatMeters(anchorDistanceMeters(WORLD_ANCHORS.character));
     }
 
     function closePanel() {
       activePanel = null;
       modal.classList.remove("is-open");
       modal.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("is-panel-open");
       document.documentElement.dataset.activeShelterPanel = "";
-      if (currentZoneId === "living") {
-        setFocusedHotspot(focusedIndex, true);
-      } else {
-        updateZoneUi();
-      }
+      heldKeys.clear();
     }
 
     function openRepair() {
@@ -4398,87 +3302,31 @@
       window.location.href = createStageEntryUrl(departing);
     }
 
-    function departToCity() {
-      openStubPanel("DEPART", `
-        <div>Drone cradle link is ready.</div>
-        <div class="panel-actions">
-          <button class="panel-action-button" type="button" data-action="depart-stage">탐사 시작</button>
-        </div>
-      `);
-      const departButton = panelBody.querySelector("[data-action='depart-stage']");
-      departButton?.addEventListener("click", enterStageFromShelter);
-      departButton?.focus();
-    }
-
-    function openWorkshopZone() {
-      openStubPanel("WORKSHOP", `
-        <div>Workbench and drone cradle are both reachable from this zone.</div>
-        <div class="panel-actions">
-          <button class="panel-action-button" type="button" data-action="open-repair">REPAIR</button>
-          <button class="panel-action-button" type="button" data-action="depart-stage">DEPART</button>
-        </div>
-      `);
-      panelBody.querySelector("[data-action='open-repair']")?.addEventListener("click", openRepair);
-      panelBody.querySelector("[data-action='depart-stage']")?.addEventListener("click", enterStageFromShelter);
-      panelBody.querySelector("[data-action='open-repair']")?.focus();
-    }
-
-    function openRecords() {
-      openStubPanel("RECORDS", `
-        <div class="panel-record-meta">CYCLE ${saveState.cycle} / DAY ${saveState.day}</div>
-        <div>Found records, lore, and city map will live here.</div>
-      `);
-    }
-
-    function sleepSave() {
-      openStubPanel("SLEEP");
-    }
-
     function talkToChild() {
       startShelterDialogue();
     }
 
-    function lookOutside() {
-      openStubPanel("WINDOW");
-    }
-
-    function drawWater() {
-      openStubPanel("WATER");
-    }
-
-    function tendPlants() {
-      openStubPanel("PLANTS");
-    }
-
     window.SHELTER_HANDLERS = {
       openRepair,
-      departToCity,
-      openWorkshopZone,
       enterStageFromShelter,
-      openRecords,
-      sleepSave,
-      talkToChild,
-      lookOutside,
-      drawWater,
-      tendPlants
+      talkToChild
     };
     document.documentElement.dataset.shelterHandlers = Object.keys(window.SHELTER_HANDLERS).join(",");
 
-    // KEYBOARD/GAMEPAD-FRIENDLY INPUT: WASD/arrows move between shelter zones.
-    // Tab still cycles diegetic objects inside living; E/Enter/Space activates
-    // the focused object or the current zone prompt.
+    // ── INPUT: held-key state model ──────────────────────────────
+    // keydown/keyup only toggle intent; the rAF loop integrates velocity with
+    // damping. No zone hijack, no hover-look.
+    const MOVE_KEYS = new Set(["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s"]);
+
+    function normalizeMoveKey(key) {
+      return String(key || "").toLowerCase();
+    }
+
     document.addEventListener("keydown", (event) => {
       shelterAudio.ensureStarted();
       if (shelterDialogueState.active) {
         if (handleShelterDialogueKey(event)) {
           event.preventDefault();
-        }
-        return;
-      }
-      if (zoneLayoutEditMode) {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          setZoneLayoutEditMode(false);
         }
         return;
       }
@@ -4489,28 +3337,27 @@
         }
         return;
       }
-
-      if (moveZoneForKey(event.key)) {
+      noteUserInput();
+      const key = normalizeMoveKey(event.key);
+      if (MOVE_KEYS.has(key)) {
+        heldKeys.add(key);
         event.preventDefault();
         return;
       }
-
-      if (event.key === "Tab" && currentZoneId === "living") {
+      if (key === "e") {
         event.preventDefault();
-        setFocusedHotspot(focusedIndex + (event.shiftKey ? -1 : 1));
-        return;
+        interact();
       }
+    });
 
-      if ((event.key === "e" || event.key === "E") && currentZoneId !== "living") {
-        event.preventDefault();
-        activateCurrentZone();
-        return;
-      }
+    document.addEventListener("keyup", (event) => {
+      heldKeys.delete(normalizeMoveKey(event.key));
+    });
 
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        activateCurrentZone();
-      }
+    window.addEventListener("blur", () => {
+      heldKeys.clear();
+      dragState = null;
+      scene.classList.remove("is-dragging");
     });
 
     closePanelButton.addEventListener("click", closePanel);
@@ -4518,18 +3365,83 @@
       if (event.target === modal) closePanel();
     });
 
-    scene.addEventListener("pointermove", (event) => {
-      const rect = scene.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      setDroneLook(
-        (event.clientX - rect.left) / rect.width,
-        (event.clientY - rect.top) / rect.height,
-        "pointer"
-      );
+    // MOUSE: pointerdown+drag pans. (The old hover-look pointermove is gone.)
+    scene.addEventListener("pointerdown", (event) => {
+      shelterAudio.ensureStarted();
+      if (isModalBlocking() || event.button !== 0) return;
+      if (event.target.closest(".world-prompt, .drone-character, .go-button, .shelter-audio-toggle")) return;
+      noteUserInput();
+      dragState = {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        at: performance.now()
+      };
+      scene.classList.add("is-dragging");
+      scene.setPointerCapture?.(event.pointerId);
     });
 
-    scene.addEventListener("pointerdown", () => {
+    scene.addEventListener("pointermove", (event) => {
+      if (!dragState || dragState.pointerId !== event.pointerId) return;
+      const zoom = currentZoom();
+      const du = -(event.clientX - dragState.x) / Math.max(1, world.w * zoom);
+      const dv = -(event.clientY - dragState.y) / Math.max(1, world.h * zoom);
+      camera.u += du;
+      camera.v += dv;
+      const now = performance.now();
+      const dtSec = Math.max(0.008, (now - dragState.at) / 1000);
+      const inertia = REDUCED_MOTION ? 0 : 0.55;
+      camera.vu = du / dtSec * inertia;
+      camera.vv = dv / dtSec * inertia;
+      dragState.x = event.clientX;
+      dragState.y = event.clientY;
+      dragState.at = now;
+      noteUserInput();
+    });
+
+    const endWorldDrag = (event) => {
+      if (!dragState || dragState.pointerId !== event.pointerId) return;
+      scene.releasePointerCapture?.(event.pointerId);
+      dragState = null;
+      scene.classList.remove("is-dragging");
+    };
+    scene.addEventListener("pointerup", endWorldDrag);
+    scene.addEventListener("pointercancel", endWorldDrag);
+
+    characterLayer.addEventListener("click", () => {
       shelterAudio.ensureStarted();
+      if (isModalBlocking()) return;
+      noteUserInput();
+      if (anchorDistanceMeters(WORLD_ANCHORS.character) <= TALK_RADIUS_M) {
+        openTalk();
+        return;
+      }
+      // Out of range: never a dead click — pulse her marker + the meter.
+      pulseCharacterMarker();
+      pulseDistanceMeter();
+    });
+
+    talkPrompt.addEventListener("click", (event) => {
+      event.stopPropagation();
+      shelterAudio.ensureStarted();
+      if (isModalBlocking()) return;
+      noteUserInput();
+      if (anchorDistanceMeters(WORLD_ANCHORS.character) <= TALK_RADIUS_M) openTalk();
+    });
+
+    benchPrompt.addEventListener("click", (event) => {
+      event.stopPropagation();
+      shelterAudio.ensureStarted();
+      if (isModalBlocking()) return;
+      noteUserInput();
+      if (anchorDistanceMeters(WORLD_ANCHORS.bench) <= REPAIR_RADIUS_M) openBench();
+    });
+
+    // GO: chrome-fixed, wired straight to the existing expedition entry.
+    goButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      shelterAudio.ensureStarted();
+      enterStageFromShelter();
     });
 
     shelterAudioToggle.addEventListener("click", (event) => {
@@ -4538,25 +3450,30 @@
     });
 
     window.addEventListener("resize", () => {
+      layoutWorld();
       document.documentElement.dataset.viewport = `${window.innerWidth}x${window.innerHeight}`;
     });
 
+    // ── BOOT ─────────────────────────────────────────────────────
     resetMetaFromUrl();
+    layoutWorld();
     setupShelterBackground();
     applyArrivalFade();
     syncSaveDrivenVisuals();
-    applyZoneLayout(readSavedZoneLayout());
-    createDustMotes();
-    startChildLifeLoop();
-    renderHotspots();
-    renderZoneMinimap();
-    setActiveZoneSurface(ZONES.living);
-    updateZoneUi();
+    setupChrome();
+    if (hasSeenShelter()) {
+      // RETURNING: skip every beat — immediate free control, same spawn framing.
+      camera.locked = false;
+      droneKeyHint.remove();
+      document.documentElement.dataset.shelterIntro = "skipped";
+    } else {
+      beginFirstRunSequence();
+    }
     queueShelterAutoDialogue();
-    startRoomLifeLoop();
+    startDroneLoop();
     document.documentElement.dataset.shelterReady = "true";
     document.documentElement.dataset.assetFallback = "loading:shelter_bg.png";
     document.documentElement.dataset.viewport = `${window.innerWidth}x${window.innerHeight}`;
-  </script>
+    </script>
 </body>
 </html>
