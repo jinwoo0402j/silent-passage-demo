@@ -1261,7 +1261,11 @@
         const raw = new URLSearchParams(window.location.search).get("lens");
         return raw === "off" || raw === "baked" ? raw : "screen";
       })(),
-      screenScalePx: 64,                 // max rim displacement = scale/2 px
+      // Max rim displacement = scale/2 px. Tune live with ?lensScale=NN.
+      screenScalePx: (() => {
+        const raw = Number(new URLSearchParams(window.location.search).get("lensScale"));
+        return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 400) : 200;
+      })(),
       rimStrength: 0.16,                 // baked-mode rim compression
       stripPx: 8
     });
