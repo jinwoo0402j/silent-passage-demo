@@ -182,7 +182,7 @@
       }
     }
 
-    /* World-anchored [E] prompts — children of #droneWorld, so they pan/zoom
+    /* World-anchored [SPACE] prompts — children of #droneWorld, so they pan/zoom
        with the room (diegetic AR-tag feel). */
     .world-prompt {
       position: absolute;
@@ -376,6 +376,56 @@
     body.is-panel-open .go-button {
       opacity: 0.3;
       pointer-events: none;
+    }
+
+    /* Center crosshair: interaction requires the target under it. AF-reticle
+       look — cool tone only, never amber. Tightens + brightens on lock. */
+    .drone-crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 58px;
+      height: 58px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      color: rgba(159, 212, 221, 0.5);
+      border: 1px solid rgba(159, 212, 221, 0.22);
+      border-radius: 50%;
+      transition: transform 200ms ease, color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+    }
+
+    .drone-crosshair::before,
+    .drone-crosshair::after {
+      content: "";
+      position: absolute;
+      background: linear-gradient(90deg, currentColor 0 30%, transparent 30% 70%, currentColor 70% 100%);
+    }
+
+    .drone-crosshair::before {
+      left: -8px;
+      right: -8px;
+      top: 50%;
+      height: 1px;
+    }
+
+    .drone-crosshair::after {
+      top: -8px;
+      bottom: -8px;
+      left: 50%;
+      width: 1px;
+      background: linear-gradient(180deg, currentColor 0 30%, transparent 30% 70%, currentColor 70% 100%);
+    }
+
+    .drone-crosshair.is-locked {
+      color: rgba(207, 242, 248, 0.95);
+      border-color: rgba(159, 212, 221, 0.6);
+      transform: translate(-50%, -50%) scale(0.86);
+      box-shadow: 0 0 18px rgba(159, 212, 221, 0.28), inset 0 0 14px rgba(159, 212, 221, 0.12);
+    }
+
+    body.is-shelter-dialogue-active .drone-crosshair,
+    body.is-panel-open .drone-crosshair {
+      opacity: 0;
     }
 
     /* Edge markers for off-frame targets — cool tone only, never amber. */
@@ -960,8 +1010,8 @@
                src="assets/characters/type-07a-standing.png">
           <div class="drone-character-shadow" aria-hidden="true"></div>
         </div>
-        <button id="talkPrompt" class="world-prompt" type="button">[E] 말 걸기</button>
-        <button id="benchPrompt" class="world-prompt" type="button">[E] 정비</button>
+        <button id="talkPrompt" class="world-prompt" type="button">[SPACE] 말 걸기</button>
+        <button id="benchPrompt" class="world-prompt" type="button">[SPACE] 정비</button>
       </div>
       </div>
 
@@ -980,6 +1030,7 @@
           <span id="batteryText">BAT 82%</span>
         </div>
         <div id="distanceMeter" class="chrome-item chrome-meter">--.-m</div>
+        <div id="crosshair" class="drone-crosshair" aria-hidden="true"></div>
         <button id="goButton" class="go-button" type="button">▸ 탐사 시작</button>
         <div id="edgeMarkerCharacter" class="edge-marker" aria-hidden="true"></div>
         <div id="edgeMarkerBench" class="edge-marker" aria-hidden="true"></div>
@@ -987,7 +1038,7 @@
 
       <!-- FIRST-RUN elements (dedicated; not .shelter-dialogue-*). -->
       <div id="droneSubtitle" class="drone-subtitle" aria-live="polite"></div>
-      <div id="droneKeyHint" class="drone-key-hint" aria-hidden="true">[←↑↓→] 둘러보기 · [W/S] 접근</div>
+      <div id="droneKeyHint" class="drone-key-hint" aria-hidden="true">[W A S D] 둘러보기 · [Q/E] 접근</div>
 
       <div id="shelterDialogueOverlay" class="shelter-dialogue-overlay" aria-live="polite" aria-hidden="true">
         <img id="shelterDialogueArt" class="shelter-dialogue-art" alt="" decoding="async" hidden>
@@ -1245,7 +1296,7 @@
     // ── DRONE-CAM WORLD MODEL ────────────────────────────────────
     // Anchors are {u, v, depth}: image-UV (0..1) plus depth in meters.
     // Distance to a target = hypot(axial, planar): axial shrinks as the drone
-    // flies forward (W/S), planar comes from the pan offset in room meters.
+    // flies forward (Q/E), planar comes from the pan offset in room meters.
     const SHELTER_SEEN_KEY = "sp.shelterSeen";
     const TARGET_REACHED_KEY_PREFIX = "sp.shelterTargetReached.";
     const WORLD_OVERSCAN = 1.6;          // bg displayed at ~160% of viewport
@@ -1274,7 +1325,7 @@
     const PAN_CENTER_MARGIN = 0.175;     // only the central ~65% can be centered
     const ZOOM_MIN = 1.0;
     const ZOOM_MAX = 1.6;
-    const FORWARD_MAX_M = 1.5;           // W/S travel range in meters
+    const FORWARD_MAX_M = 1.5;           // Q/E travel range in meters
     const SPAWN_FORWARD_M = 0.6;         // spawn framing => 0.6m to her
     const ROOM_METERS = Object.freeze({ x: 5.2, y: 3.0 });
     const TALK_RADIUS_M = 0.8;
@@ -1325,6 +1376,7 @@
     const characterLayer = document.getElementById("characterLayer");
     const characterImage = document.getElementById("characterImage");
     const characterLine = document.getElementById("characterLine");
+    const crosshair = document.getElementById("crosshair");
     const talkPrompt = document.getElementById("talkPrompt");
     const benchPrompt = document.getElementById("benchPrompt");
     const distanceMeter = document.getElementById("distanceMeter");
@@ -2949,7 +3001,7 @@
 
     // ── VIRTUAL DRONE STATE ──────────────────────────────────────
     // camera.u/v = image-UV point currently centered on screen.
-    // camera.forward = W/S travel in meters (mapped linearly onto zoom).
+    // camera.forward = Q/E travel in meters (mapped linearly onto zoom).
     const world = { w: 1920, h: 1080, aspect: 16 / 9, ready: false };
     const camera = {
       // Spawn framing: locked on her aim point at SPAWN_FORWARD_M (=> 0.6m).
@@ -3136,14 +3188,28 @@
       return Boolean(shelterDialogueState.active || activePanel);
     }
 
+    // AIM: interaction requires the target under the center crosshair,
+    // not just proximity. Radius scales with viewport, clamped for comfort.
+    function aimRadiusPx() {
+      return clamp(Math.min(window.innerWidth, window.innerHeight) * 0.12, 60, 140);
+    }
+
+    function isAimed(anchor) {
+      const pos = anchorScreenPos(anchor);
+      return Math.hypot(pos.x - window.innerWidth / 2, pos.y - window.innerHeight / 2) <= aimRadiusPx();
+    }
+
     function updatePrompts(distances) {
       const blocked = isModalBlocking();
-      const talkVisible = !blocked && distances.character <= TALK_RADIUS_M;
-      const benchVisible = !blocked && distances.bench <= REPAIR_RADIUS_M;
+      const talkVisible = !blocked && distances.character <= TALK_RADIUS_M && isAimed(WORLD_ANCHORS.character);
+      const benchVisible = !blocked && distances.bench <= REPAIR_RADIUS_M && isAimed(WORLD_ANCHORS.bench);
       talkPrompt.classList.toggle("is-visible", talkVisible);
       benchPrompt.classList.toggle("is-visible", benchVisible);
+      const locked = talkVisible || benchVisible;
+      crosshair?.classList.toggle("is-locked", locked);
       document.documentElement.dataset.talkPromptVisible = String(talkVisible);
       document.documentElement.dataset.benchPromptVisible = String(benchVisible);
+      document.documentElement.dataset.aimedTarget = talkVisible ? "character" : benchVisible ? "bench" : "";
     }
 
     function showCharacterLine(text, duration = 2600) {
@@ -3207,11 +3273,13 @@
 
     function interact() {
       if (isModalBlocking()) return false;
-      if (anchorDistanceMeters(WORLD_ANCHORS.character) <= TALK_RADIUS_M) {
+      if (anchorDistanceMeters(WORLD_ANCHORS.character) <= TALK_RADIUS_M
+        && isAimed(WORLD_ANCHORS.character)) {
         openTalk();
         return true;
       }
-      if (anchorDistanceMeters(WORLD_ANCHORS.bench) <= REPAIR_RADIUS_M) {
+      if (anchorDistanceMeters(WORLD_ANCHORS.bench) <= REPAIR_RADIUS_M
+        && isAimed(WORLD_ANCHORS.bench)) {
         openBench();
         return true;
       }
@@ -3219,11 +3287,12 @@
     }
 
     function readMovementAxis() {
-      // ←→ / A·D pan horizontal, ↑↓ pan vertical, W/S forward·back.
+      // WASD + arrows = 4-way pan, Q/E = back/forward, SPACE = interact.
       const x = (heldKeys.has("arrowright") || heldKeys.has("d") ? 1 : 0)
         - (heldKeys.has("arrowleft") || heldKeys.has("a") ? 1 : 0);
-      const y = (heldKeys.has("arrowdown") ? 1 : 0) - (heldKeys.has("arrowup") ? 1 : 0);
-      const f = (heldKeys.has("w") ? 1 : 0) - (heldKeys.has("s") ? 1 : 0);
+      const y = (heldKeys.has("arrowdown") || heldKeys.has("s") ? 1 : 0)
+        - (heldKeys.has("arrowup") || heldKeys.has("w") ? 1 : 0);
+      const f = (heldKeys.has("e") ? 1 : 0) - (heldKeys.has("q") ? 1 : 0);
       return { x, y, f };
     }
 
@@ -3522,7 +3591,7 @@
     // ── INPUT: held-key state model ──────────────────────────────
     // keydown/keyup only toggle intent; the rAF loop integrates velocity with
     // damping. No zone hijack, no hover-look.
-    const MOVE_KEYS = new Set(["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s"]);
+    const MOVE_KEYS = new Set(["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s", "q", "e"]);
 
     function normalizeMoveKey(key) {
       return String(key || "").toLowerCase();
@@ -3550,7 +3619,7 @@
         event.preventDefault();
         return;
       }
-      if (key === "e") {
+      if (key === " ") {
         event.preventDefault();
         interact();
       }
