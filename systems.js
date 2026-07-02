@@ -12,7 +12,7 @@
   hasUnlocked,
   normalizeMetaUpgrades,
   saveMetaState,
-} from "./state.js?v=20260701-vault-echo-v3";
+} from "./state.js?v=20260702-down-dash-sprint-v3";
 import { getLevelIds, loadRuntimeLevelData } from "./level-store.js?v=20260628-camera-priority-controller-v23";
 import {
   clearSavedGame,
@@ -22,7 +22,7 @@ import {
   shouldStartFromUrlLevel,
   startNewSavedRun,
   updateAutoSave,
-} from "./save-game.js?v=20260701-vault-echo-v3";
+} from "./save-game.js?v=20260702-down-dash-sprint-v3";
 import {
   getAudioChannelVolume,
   registerAudioElement,
@@ -396,6 +396,8 @@ const PROCEDURAL_SFX_OUTPUT_BOOST = 1.8;
 const AIR_DASH_DIAGONAL_GRACE_SECONDS = 0.08;
 const AIR_DASH_DISTANCE_MULTIPLIER = 1.25;
 const AIR_DASH_INERTIA_RETAIN_RATIO = 0.25;
+const DOWN_DASH_AUTO_JUMP_HEIGHT_RATIO = 0.5;
+const DOWN_DASH_AUTO_JUMP_VELOCITY_RATIO = Math.sqrt(DOWN_DASH_AUTO_JUMP_HEIGHT_RATIO);
 const CELESTE_END_DASH_SPEED_RATIO = 2 / 3;
 const LOOT_RARITY_RANKS = {
   common: 0,
@@ -2538,6 +2540,73 @@ function getHostileAirborneSolidRect(entity) {
   };
 }
 
+function isHumanoidMeleeEnemy(enemy) {
+  return Boolean(
+    enemy &&
+    (
+      enemy.attackPattern === "melee" ||
+      enemy.meleeEnemy === true ||
+      enemy.visualKind === "meleeBrute" ||
+      enemy.enemyKind === "meleeBrute"
+    )
+  );
+}
+
+function isHumanoidVaultActivationGated(enemy) {
+  return isHumanoidMeleeEnemy(enemy) && enemy.activateOnVault !== false;
+}
+
+function isHumanoidVaultActivated(run, enemy) {
+  if (!isHumanoidVaultActivationGated(enemy)) {
+    return true;
+  }
+  const vault = run?.vaultEscape;
+  return Boolean(
+    vault?.active ||
+    vault?.lockdownActive ||
+    vault?.completed ||
+    vault?.doorId
+  );
+}
+
+function isHumanoidDamageImmune(run, enemy) {
+  return isHumanoidVaultActivationGated(enemy) && !isHumanoidVaultActivated(run, enemy);
+}
+
+function getHumanoidSolidRect(enemy) {
+  if (
+    !enemy ||
+    !isHumanoidMeleeEnemy(enemy) ||
+    isEntityDisabled(enemy) ||
+    enemy.dead ||
+    enemy.state === "dead" ||
+    enemy.state === "escaped" ||
+    enemy.state === "released" ||
+    enemy.solid === false ||
+    enemy.physicsSolid !== true
+  ) {
+    return null;
+  }
+
+  const offsetX = Number.isFinite(enemy.collisionOffsetX) ? enemy.collisionOffsetX : 0;
+  const offsetY = Number.isFinite(enemy.collisionOffsetY) ? enemy.collisionOffsetY : 0;
+  const width = Math.max(12, Number.isFinite(enemy.collisionWidth) ? enemy.collisionWidth : enemy.width);
+  const height = Math.max(12, Number.isFinite(enemy.collisionHeight) ? enemy.collisionHeight : enemy.height);
+  return {
+    id: enemy.id,
+    type: "humanoidSolid",
+    x: enemy.x + offsetX,
+    y: enemy.y + offsetY,
+    width,
+    height,
+    dynamicEntityId: enemy.id,
+    dynamicEntity: enemy,
+    dynamicBraceTarget: enemy.braceTarget !== false,
+    backCatchPaddingX: enemy.backCatchPaddingX ?? 0,
+    backCatchForgivenessY: enemy.backCatchForgivenessY ?? 0,
+  };
+}
+
 function isTemporaryBlockHidden(block) {
   return Boolean(block?.destroyed) || (block?.hiddenTimer ?? 0) > 0;
 }
@@ -2589,13 +2658,16 @@ function getDynamicCollisionSolids(run) {
   const droneSolids = (run?.hostileDrones || [])
     .map((entity) => getHostileAirborneSolidRect(entity))
     .filter(Boolean);
+  const humanoidSolids = (run?.humanoidEnemies || [])
+    .map((enemy) => getHumanoidSolidRect(enemy))
+    .filter(Boolean);
   const temporaryBlockSolids = (run?.temporaryBlocks || [])
     .map((block) => getTemporaryBlockSolidRect(block))
     .filter(Boolean);
   const escapeBarrierSolids = (run?.escapeBarriers || [])
     .map((barrier) => getEscapeBarrierSolidRect(run, barrier))
     .filter(Boolean);
-  return [...droneSolids, ...temporaryBlockSolids, ...escapeBarrierSolids];
+  return [...droneSolids, ...humanoidSolids, ...temporaryBlockSolids, ...escapeBarrierSolids];
 }
 
 function isSlopePlatform(platform) {
@@ -2709,12 +2781,16 @@ function getOneWayPlatforms(data) {
   return (data.platforms || []).filter((platform) => isOneWayPlatform(platform));
 }
 
-function getCollisionPlatforms(data, run = null) {
+function getCollisionPlatforms(data, run = null, subject = null) {
   const solids = getSolidLevelPlatforms(data);
   if (!run) {
     return solids;
   }
-  return [...solids, ...getDynamicCollisionSolids(run)];
+  const subjectId = subject?.id || null;
+  const dynamicSolids = getDynamicCollisionSolids(run).filter((solid) => (
+    !subjectId || solid.dynamicEntityId !== subjectId
+  ));
+  return [...solids, ...dynamicSolids];
 }
 
 function collidesWithPlatforms(rect, data, run = null, collisionPlatforms = null) {
@@ -2730,7 +2806,7 @@ function moveEntityHorizontallyWithWalls(entity, data, deltaX, run = null) {
   entity.x = clamp(entity.x + deltaX, 0, maxX);
 
   let blocked = false;
-  for (const platform of getCollisionPlatforms(data, run)) {
+  for (const platform of getCollisionPlatforms(data, run, entity)) {
     if (!rectsOverlap(entity, platform)) {
       continue;
     }
@@ -2956,6 +3032,47 @@ function clearSlide(player) {
   player.slideDirection = 0;
   player.slideSpeed = 0;
   player.slideGroundGraceTimer = 0;
+  player.slideExitPending = false;
+  player.slideExitDirection = 0;
+  player.slideExitSpeed = 0;
+}
+
+function completeSlide(player) {
+  const direction = player.slideDirection || Math.sign(player.vx) || player.facing || 1;
+  const speed = Math.max(Math.abs(player.vx ?? 0), Math.abs(player.slideSpeed ?? 0));
+  clearSlide(player);
+  player.slideExitPending = true;
+  player.slideExitDirection = direction;
+  player.slideExitSpeed = speed;
+}
+
+function clearSlideExit(player) {
+  player.slideExitPending = false;
+  player.slideExitDirection = 0;
+  player.slideExitSpeed = 0;
+}
+
+function armSprintAfterSlide(player, data, config, moveAxis = 0) {
+  const direction = Math.sign(moveAxis)
+    || Math.sign(player.slideExitDirection || player.vx || player.facing || 1)
+    || 1;
+  if (player.height !== player.standHeight && !tryExitCrouch(player, data)) {
+    return false;
+  }
+  const runSpeed = Math.max(0, Number(config.runSpeed ?? 0));
+  const sprintSpeed = Math.max(runSpeed, Number(config.sprintSpeed ?? runSpeed) || runSpeed);
+  const carrySpeed = Math.max(
+    Math.abs(player.slideExitSpeed ?? 0),
+    Math.abs(player.vx ?? 0),
+    sprintSpeed,
+  );
+  player.sprintPrimed = true;
+  player.sprintDirection = direction;
+  player.sprintCharge = 1;
+  player.sprintActive = true;
+  player.vx = direction * carrySpeed;
+  player.facing = direction;
+  return true;
 }
 
 function tryStartSlide(player, data, config, moveAxis) {
@@ -2977,6 +3094,7 @@ function tryStartSlide(player, data, config, moveAxis) {
   }
   setPlayerHeight(player, player.crouchHeight);
   player.slideDirection = direction;
+  clearSlideExit(player);
   player.slideTimer = ((config.slideDurationMs ?? 0) / 1000)
     * (isUphill ? (config.slideUphillStartTimerMultiplier ?? 0.32) : 1);
   player.slideSpeed = Math.max(speed, minSpeed)
@@ -3033,7 +3151,7 @@ function updateSlide(player, config, dt) {
     player.slideSpeed <= 0 ||
     (relation === "uphill" && player.slideSpeed <= (config.slideUphillStopSpeed ?? 420))
   ) {
-    clearSlide(player);
+    completeSlide(player);
     return false;
   }
 
@@ -3159,7 +3277,7 @@ function resolvePlayerCollisionStep(player, data, dt, config, run = null) {
     slopeDownhillDirection: 0,
   };
   player.groundSlopeDirection = 0;
-  const collisionPlatforms = getCollisionPlatforms(data, run);
+  const collisionPlatforms = getCollisionPlatforms(data, run, player);
   const slopePlatforms = getSlopePlatforms(data);
 
   const previousX = player.x;
@@ -3560,7 +3678,9 @@ function resetPlayerAfterWater(run, data) {
   player.braceTimedOutWallId = null;
   player.braceHoldActive = false;
   player.dashTimer = 0;
-  player.slideTimer = 0;
+  player.dashWindupTimer = 0;
+  player.downDashActive = false;
+  clearSlide(player);
   clearZipLine(player);
   snapCameraToPlayer(run, data);
 }
@@ -3789,6 +3909,7 @@ function recallPlayerToLastSafeGround(run, data) {
   player.wasOnGround = true;
   player.dashTimer = 0;
   player.dashWindupTimer = 0;
+  player.downDashActive = false;
   player.dashCarryTimer = 0;
   player.dashCarrySpeed = 0;
   player.sprintJumpCarryTimer = 0;
@@ -3999,6 +4120,7 @@ function isHumanoidFaceOffAvailable(enemy) {
 function isHumanoidFaceOffCandidate(enemy) {
   return Boolean(
     isHumanoidFaceOffAvailable(enemy) &&
+    !isHumanoidMeleeEnemy(enemy) &&
     isHumanoidInFaceOffScope(enemy) &&
     enemy.state === "knockedDown"
   );
@@ -6280,6 +6402,7 @@ function refillDashFromGround(player, config) {
   player.dashCharges = player.dashMaxCount;
   player.dashAvailable = player.dashCharges > 0 && player.dashCooldownTimer === 0;
   player.airDashHoverConsumed = false;
+  player.downDashActive = false;
 }
 
 function refillDashFromWall(player, config) {
@@ -6288,6 +6411,7 @@ function refillDashFromWall(player, config) {
   player.dashAvailable = true;
   player.dashCooldownTimer = 0;
   player.airDashHoverConsumed = false;
+  player.downDashActive = false;
   player.dashResetActive = true;
 }
 
@@ -7166,6 +7290,17 @@ function knockDownHumanoidEnemy(run, data, enemy) {
   pushNotice(run, "Humanoid target knocked down.");
 }
 
+function defeatHumanoidEnemy(run, data, enemy) {
+  if (!enemy) {
+    return;
+  }
+  if (isHumanoidMeleeEnemy(enemy)) {
+    killHumanoidEnemy(run, enemy, "Melee brute destroyed.");
+    return;
+  }
+  knockDownHumanoidEnemy(run, data, enemy);
+}
+
 function applyKnockedDownRecoilHit(run, enemy, aim) {
   const limit = Math.max(1, enemy.exhaustionLimit ?? 2);
   enemy.exhaustionHits = Math.min(limit, (enemy.exhaustionHits ?? 0) + 1);
@@ -7500,7 +7635,11 @@ function spawnRecoilBlast(run, data, weaponStats, aim, recoilChargeMultiplier = 
   }
 
   for (const enemy of run.humanoidEnemies || []) {
-    if (!isHumanoidFaceOffAvailable(enemy) || !isHumanoidInFaceOffScope(enemy)) {
+    if (
+      !isHumanoidFaceOffAvailable(enemy) ||
+      !isHumanoidInFaceOffScope(enemy) ||
+      isHumanoidDamageImmune(run, enemy)
+    ) {
       continue;
     }
     const hit = getBlastRectHit(blastX, blastY, radius, enemy);
@@ -7525,7 +7664,7 @@ function spawnRecoilBlast(run, data, weaponStats, aim, recoilChargeMultiplier = 
     spawnDamageNumber(run, centerX, centerY - 8, damage, "#ffd6ba", "BLAST");
     spawnDirectedParticles(run, centerX, centerY, 16, "#ffd6ba", centerX - blastX, centerY - blastY, 430, 0.82);
     if (enemy.hp <= 0) {
-      knockDownHumanoidEnemy(run, data, enemy);
+      defeatHumanoidEnemy(run, data, enemy);
       continue;
     }
     applyHumanoidStaggerDamage(run, enemy, weaponStats || {}, aimContext);
@@ -7584,7 +7723,11 @@ function findPlayerBulletHit(run, data, bullet, startX, startY, endX, endY) {
   }
 
   for (const enemy of run.humanoidEnemies || []) {
-    if (!isHumanoidFaceOffAvailable(enemy) || !isHumanoidInFaceOffScope(enemy)) {
+    if (
+      !isHumanoidFaceOffAvailable(enemy) ||
+      !isHumanoidInFaceOffScope(enemy) ||
+      isHumanoidDamageImmune(run, enemy)
+    ) {
       continue;
     }
 
@@ -7682,6 +7825,9 @@ function applyPlayerBulletHit(run, data, bullet, hit) {
   if (hit.type === "humanoid") {
     const enemy = hit.target;
     const critical = Boolean(hit.critical);
+    if (isHumanoidDamageImmune(run, enemy)) {
+      return;
+    }
     if (enemy.state === "knockedDown") {
       applyKnockedDownRecoilHit(run, enemy, aim);
       spawnDamageNumber(run, hitX, hitY - 16, bullet.humanoidDamage ?? 0, "#ffd6ba", "HIT");
@@ -7718,7 +7864,7 @@ function applyPlayerBulletHit(run, data, bullet, hit) {
       0.78,
     );
     if (enemy.hp <= 0) {
-      knockDownHumanoidEnemy(run, data, enemy);
+      defeatHumanoidEnemy(run, data, enemy);
       return;
     }
     applyHumanoidStaggerDamage(run, enemy, bullet.weaponStats || {}, aim);
@@ -7825,7 +7971,11 @@ function getMissileTarget(run, missile) {
     return (run.hostileDrones || []).find((drone) => drone.id === missile.targetId && !isEntityDisabled(drone) && !drone.dead) || null;
   }
   if (missile.targetType === "humanoid") {
-    return (run.humanoidEnemies || []).find((enemy) => enemy.id === missile.targetId && isHumanoidFaceOffAvailable(enemy)) || null;
+    return (run.humanoidEnemies || []).find((enemy) => (
+      enemy.id === missile.targetId &&
+      isHumanoidFaceOffAvailable(enemy) &&
+      !isHumanoidDamageImmune(run, enemy)
+    )) || null;
   }
   return null;
 }
@@ -7839,7 +7989,11 @@ function findAssistTarget(run, aim, maxRange = 680) {
   let bestScore = Infinity;
 
   (run.humanoidEnemies || []).forEach((enemy) => {
-    if (!isHumanoidFaceOffAvailable(enemy) || !isHumanoidInFaceOffScope(enemy)) {
+    if (
+      !isHumanoidFaceOffAvailable(enemy) ||
+      !isHumanoidInFaceOffScope(enemy) ||
+      isHumanoidDamageImmune(run, enemy)
+    ) {
       return;
     }
     const center = getWeaponTargetCenter(enemy);
@@ -7887,6 +8041,10 @@ function applyWeaponAssistDamage(run, data, missile, target) {
     return;
   }
 
+  if (isHumanoidDamageImmune(run, target)) {
+    return;
+  }
+
   if (target.state === "knockedDown") {
     target.staggerTimer = target.knockdownStaggerDuration ?? 0.35;
     target.hitFlash = 0.14;
@@ -7900,7 +8058,7 @@ function applyWeaponAssistDamage(run, data, missile, target) {
   target.hitFlash = 0.14;
   spawnParticles(run, missile.x, missile.y, 7, "#ffd6ba");
   if (target.hp <= 0) {
-    knockDownHumanoidEnemy(run, data, target);
+    defeatHumanoidEnemy(run, data, target);
   }
 }
 
@@ -8374,6 +8532,7 @@ function startAirDashHover(player, run, config) {
   clearSlide(player);
   clearHover(player);
   clearRecoilSpin(player);
+  player.downDashActive = false;
   syncDashCapacity(player, config);
   player.dashCharges = Math.max(0, player.dashCharges - 1);
   player.dashAvailable = false;
@@ -8435,6 +8594,7 @@ function startDash(player, run, config, direction, directionY = 0, distanceScale
   player.dashVectorY = dashY;
   player.dashDistanceScale = Math.max(0.05, Number(distanceScale) || 1);
   player.dashStartedAirborne = !player.onGround;
+  player.downDashActive = false;
   player.dashWindupTimer = (config.dashWindupMs ?? 0) / 1000;
   player.dashTimer = player.dashWindupTimer > 0 ? 0 : getDashDurationSeconds(config);
   player.dashCooldownTimer = config.dashCooldownMs / 1000;
@@ -8470,6 +8630,7 @@ function retainAirDashInertia(value) {
 function stopAirDashOnTerrainCollision(player) {
   player.dashTimer = 0;
   player.dashWindupTimer = 0;
+  player.downDashActive = false;
   player.vx = retainAirDashInertia(player.vx);
   player.vy = retainAirDashInertia(player.vy);
   player.dashCarrySpeed = retainAirDashInertia(player.dashCarrySpeed);
@@ -8481,6 +8642,12 @@ function stopAirDashOnTerrainCollision(player) {
   player.wallSlideGraceTimer = 0;
   player.wallSlideGraceDirection = 0;
   player.dashStartedAirborne = false;
+}
+
+function startAirDownDash(player, run, config) {
+  startDash(player, run, config, 0, 1, 1, false);
+  player.downDashActive = true;
+  player.airDashHoverConsumed = true;
 }
 
 function getStopInertiaDecel(player, config, baseDecel) {
@@ -8521,6 +8688,26 @@ function armSprintAfterAirDash(player, config, moveAxis = 0) {
   if (sprintSpeed > 0 && Math.abs(player.vx) < sprintSpeed) {
     player.vx = sprintSpeed * sprintDirection;
   }
+}
+
+function armSprintAfterDownDashJump(player, config, moveAxis = 0) {
+  const direction = Math.sign(moveAxis) || Math.sign(player.facing || 1) || 1;
+  const runSpeed = Math.max(0, Number(config.runSpeed ?? 0));
+  const sprintSpeed = Math.max(runSpeed, Number(config.sprintSpeed ?? runSpeed) || runSpeed);
+  const carrySpeed = Math.max(
+    Math.abs(player.vx ?? 0),
+    sprintSpeed,
+    Number(config.sprintJumpMinSpeed ?? 0) || 0,
+  );
+  player.sprintPrimed = true;
+  player.sprintDirection = direction;
+  player.sprintCharge = 1;
+  player.sprintActive = true;
+  player.sprintJumpBoostActive = true;
+  player.sprintJumpCarryTimer = (config.sprintJumpCarryMs ?? 0) / 1000;
+  player.sprintJumpCarrySpeed = direction * carrySpeed;
+  player.vx = direction * carrySpeed;
+  player.facing = direction;
 }
 
 function armSpeedRetention(player, config, speed) {
@@ -8577,13 +8764,13 @@ function getVerticalMomentumRatio(player) {
 }
 
 function getVerticalMomentumStage(value) {
-  if (value >= 0.999) {
+  if (value >= 0.7) {
     return 3;
   }
-  if (value >= 2 / 3) {
+  if (value >= 0.35) {
     return 2;
   }
-  if (value >= 1 / 3) {
+  if (value > 0.04) {
     return 1;
   }
   return 0;
@@ -8598,195 +8785,7 @@ function getMomentumSpeedMultiplier(player, config) {
   return 1 + getVerticalMomentumRatio(player) * speedBoost;
 }
 
-function getMomentumAddForceMaxSpeedMultiplier(player, config) {
-  const stage = getVerticalMomentumStage(player.verticalMomentum ?? 0);
-  const fallbackStageBoost = Math.max(0, Number(config.verticalMomentumSpeedBoost ?? 0.22)) / 3;
-  const stageBoost = Math.max(0, Number(config.verticalMomentumStageSpeedBoost ?? fallbackStageBoost) || 0);
-  return 1 + stage * stageBoost;
-}
-
-function getHorizontalAddForce(player, config, speedCap) {
-  const accelerationSeconds = Math.max(0, Number(config.groundAccelerationSeconds ?? 0) || 0);
-  if (accelerationSeconds > 0 && speedCap > 0) {
-    return speedCap / accelerationSeconds;
-  }
-  const groundForce = Math.max(0, Number(config.groundAddForce ?? (config.groundAccel ?? 2400) * 0.58) || 0);
-  if (player.onGround) {
-    return groundForce;
-  }
-  const airMultiplier = Math.max(0, Number(config.airAddForceMultiplier ?? config.airControlMultiplier ?? 0.68) || 0);
-  return groundForce * airMultiplier;
-}
-
-function getHorizontalReleaseFriction(player, config) {
-  const groundFriction = Math.max(0, Number(config.groundReleaseFriction ?? (config.groundDecel ?? 3200) * 0.24) || 0);
-  if (player.onGround) {
-    return getStopInertiaDecel(player, config, groundFriction);
-  }
-  const airMultiplier = Math.max(0, Number(config.airReleaseFrictionMultiplier ?? config.airInertiaDecelMultiplier ?? 0.18) || 0);
-  return groundFriction * airMultiplier;
-}
-
-function clearHorizontalReleaseDeceleration(player) {
-  player.horizontalDecelTimer = 0;
-  player.horizontalDecelDuration = 0;
-  player.horizontalDecelStartSpeed = 0;
-  player.horizontalDecelDirection = 0;
-}
-
-function clearHorizontalTurn(player) {
-  player.horizontalTurnTimer = 0;
-  player.horizontalTurnDuration = 0;
-  player.horizontalTurnStartVx = 0;
-  player.horizontalTurnTargetVx = 0;
-  player.horizontalTurnDirection = 0;
-}
-
-function getHorizontalDecelerationDuration(player, config) {
-  const fallback = config.groundAccelerationSeconds ?? 0.6;
-  const field = player.onGround ? "groundDecelerationSeconds" : "airDecelerationSeconds";
-  const configured = Math.max(0.001, Number(config[field] ?? fallback) || fallback);
-  return Math.min(0.4, configured);
-}
-
-function getHorizontalTurnDuration(player, config) {
-  const fallback = config.groundDecelerationSeconds ?? config.groundAccelerationSeconds ?? 0.4;
-  const field = player.onGround ? "groundTurnSeconds" : "airTurnSeconds";
-  const configured = Math.max(0.001, Number(config[field] ?? fallback) || fallback);
-  return Math.min(0.4, configured);
-}
-
-function applyHorizontalReleaseDeceleration(player, config, dt) {
-  const speed = Math.abs(player.vx ?? 0);
-  if (speed <= 0.5) {
-    player.vx = 0;
-    clearHorizontalReleaseDeceleration(player);
-    clearHorizontalTurn(player);
-    return;
-  }
-
-  const direction = Math.sign(player.vx) || player.horizontalDecelDirection || player.facing || 1;
-  const duration = getHorizontalDecelerationDuration(player, config);
-  if (
-    player.horizontalDecelDirection !== direction ||
-    !Number.isFinite(player.horizontalDecelStartSpeed) ||
-    player.horizontalDecelStartSpeed <= 0 ||
-    speed > player.horizontalDecelStartSpeed + 1
-  ) {
-    player.horizontalDecelTimer = 0;
-    player.horizontalDecelDuration = duration;
-    player.horizontalDecelStartSpeed = speed;
-    player.horizontalDecelDirection = direction;
-  }
-
-  player.horizontalDecelDuration = duration;
-  player.horizontalDecelTimer = Math.min(
-    duration,
-    Math.max(0, Number(player.horizontalDecelTimer ?? 0)) + Math.max(0, dt),
-  );
-  const progress = clamp(player.horizontalDecelTimer / duration, 0, 1);
-  const easedProgress = progress * progress * (3 - 2 * progress);
-  const nextSpeed = player.horizontalDecelStartSpeed * (1 - easedProgress);
-  if (progress >= 1 || nextSpeed <= 0.5) {
-    player.vx = 0;
-    clearHorizontalReleaseDeceleration(player);
-    clearHorizontalTurn(player);
-    return;
-  }
-  player.vx = direction * nextSpeed;
-}
-
-function applyHorizontalTurnMovement(player, config, direction, speedCap, dt) {
-  const targetVx = direction * speedCap;
-  const duration = getHorizontalTurnDuration(player, config);
-  const shouldStartTurn = (
-    player.horizontalTurnDirection !== direction ||
-    !Number.isFinite(player.horizontalTurnDuration) ||
-    player.horizontalTurnDuration <= 0 ||
-    Math.sign(player.horizontalTurnTargetVx || 0) !== direction
-  );
-
-  if (shouldStartTurn) {
-    player.horizontalTurnTimer = 0;
-    player.horizontalTurnDuration = duration;
-    player.horizontalTurnStartVx = Number.isFinite(player.vx) ? player.vx : 0;
-    player.horizontalTurnTargetVx = targetVx;
-    player.horizontalTurnDirection = direction;
-  }
-
-  player.horizontalTurnDuration = duration;
-  player.horizontalTurnTargetVx = targetVx;
-  player.horizontalTurnTimer = Math.min(
-    duration,
-    Math.max(0, Number(player.horizontalTurnTimer ?? 0)) + Math.max(0, dt),
-  );
-  const progress = clamp(player.horizontalTurnTimer / duration, 0, 1);
-  const easedProgress = progress * progress * (3 - 2 * progress);
-  player.vx = lerp(player.horizontalTurnStartVx, targetVx, easedProgress);
-  if (progress >= 1 || Math.abs(player.vx - targetVx) <= 0.5) {
-    player.vx = targetVx;
-    clearHorizontalTurn(player);
-  }
-}
-
-function getHorizontalOverspeedDrag(player, config) {
-  const groundDrag = Math.max(0, Number(config.groundOverspeedDrag ?? (config.groundDecel ?? 3200) * 0.34) || 0);
-  if (player.onGround) {
-    return groundDrag;
-  }
-  const airMultiplier = Math.max(0, Number(config.airOverspeedDragMultiplier ?? config.airTurnDecelMultiplier ?? 0.52) || 0);
-  return groundDrag * airMultiplier;
-}
-
-function applyHorizontalAddForceMovement(player, config, moveAxis, targetSpeed, dt) {
-  const direction = Math.sign(moveAxis);
-  const speedCap = Math.max(0, Math.abs(targetSpeed));
-  if (direction === 0 || speedCap <= 0) {
-    clearHorizontalTurn(player);
-    applyHorizontalReleaseDeceleration(player, config, dt);
-    return;
-  }
-
-  clearHorizontalReleaseDeceleration(player);
-  const previousVx = Number.isFinite(player.vx) ? player.vx : 0;
-  const currentDirection = Math.sign(previousVx);
-  if (
-    player.horizontalTurnDirection === direction ||
-    (currentDirection !== 0 && currentDirection !== direction)
-  ) {
-    applyHorizontalTurnMovement(player, config, direction, speedCap, dt);
-    return;
-  }
-
-  clearHorizontalTurn(player);
-  let nextVx = previousVx + direction * getHorizontalAddForce(player, config, speedCap) * dt;
-  if (Math.sign(nextVx) === direction && Math.abs(nextVx) > speedCap) {
-    if (Math.sign(previousVx) === direction && Math.abs(previousVx) <= speedCap) {
-      nextVx = direction * speedCap;
-    } else {
-      nextVx = approach(nextVx, direction * speedCap, getHorizontalOverspeedDrag(player, config) * dt);
-    }
-  }
-  player.vx = nextVx;
-}
-
-function getMomentumBuildPerSecond(config) {
-  const stageSeconds = Math.max(0, Number(config.verticalMomentumStageSeconds ?? 0) || 0);
-  if (stageSeconds > 0) {
-    return 1 / (stageSeconds * 3);
-  }
-  return Math.max(0, Number(config.verticalMomentumSpeedBuild ?? 0.24));
-}
-
-function getMomentumSpeedBuildRatio(player, config, moveAxis = 0) {
-  if (
-    moveAxis !== 0 &&
-    player.height === player.standHeight &&
-    player.slideTimer <= 0 &&
-    !player.braceHolding
-  ) {
-    return 1;
-  }
+function getMomentumSpeedBuildRatio(player, config) {
   const runSpeed = Math.max(1, Number(config.runSpeed ?? 300));
   const sprintSpeed = Math.max(runSpeed + 1, Number(config.sprintSpeed ?? runSpeed * 1.7));
   const speed = Math.hypot(player.vx ?? 0, player.vy ?? 0);
@@ -8795,9 +8794,8 @@ function getMomentumSpeedBuildRatio(player, config, moveAxis = 0) {
   return clamp((speed - startSpeed) / (fullSpeed - startSpeed), 0, 1);
 }
 
-function shouldBuildMomentumFromSpeed(player, moveAxis = 0) {
-  return moveAxis !== 0
-    || !player.onGround
+function shouldBuildMomentumFromSpeed(player) {
+  return !player.onGround
     || player.dashTimer > 0
     || player.slideTimer > 0
     || player.wallRunActive
@@ -8832,15 +8830,15 @@ function grantVerticalMomentum(player, run, config, amount, action) {
   }
 }
 
-function updateVerticalMomentum(player, config, dt, moveAxis = 0) {
+function updateVerticalMomentum(player, config, dt) {
   player.verticalMomentumFlashTimer = Math.max(0, (player.verticalMomentumFlashTimer ?? 0) - dt);
   player.verticalMomentumBoostActive = false;
   player.verticalMomentumTimer = Math.max(0, (player.verticalMomentumTimer ?? 0) - dt);
-  const speedBuildRatio = shouldBuildMomentumFromSpeed(player, moveAxis)
-    ? getMomentumSpeedBuildRatio(player, config, moveAxis)
+  const speedBuildRatio = shouldBuildMomentumFromSpeed(player)
+    ? getMomentumSpeedBuildRatio(player, config)
     : 0;
   if (speedBuildRatio > 0) {
-    const speedBuild = getMomentumBuildPerSecond(config);
+    const speedBuild = Math.max(0, Number(config.verticalMomentumSpeedBuild ?? 0.24));
     player.verticalMomentum = clamp((player.verticalMomentum ?? 0) + speedBuildRatio * speedBuild * dt, 0, 1);
     player.verticalMomentumTimer = Math.max(player.verticalMomentumTimer ?? 0, 0.18);
   }
@@ -9237,7 +9235,8 @@ function updatePlayer(run, data, state, dt, input) {
   player.recoilSpinTimer = Math.max(0, player.recoilSpinTimer - dt);
   updateRecoilCameraTimers(player, dt, run);
   player.sprintJumpCarryTimer = Math.max(0, player.sprintJumpCarryTimer - dt);
-  updateVerticalMomentum(player, config, dt, moveAxis);
+  updateVerticalMomentum(player, config, dt);
+  const slideWasActiveBeforeDecay = player.slideTimer > 0;
   decaySlideTimer(player, config, dt);
   player.slideGroundGraceTimer = Math.max(0, (player.slideGroundGraceTimer ?? 0) - dt);
   player.wallGraceTimer = Math.max(0, player.wallGraceTimer - dt);
@@ -9289,9 +9288,11 @@ function updatePlayer(run, data, state, dt, input) {
     player.sprintJumpCarrySpeed = 0;
   }
   if (player.slideTimer === 0) {
-    player.slideDirection = 0;
-    player.slideSpeed = 0;
-    player.slideGroundGraceTimer = 0;
+    if (slideWasActiveBeforeDecay) {
+      completeSlide(player);
+    } else if (!player.slideExitPending) {
+      clearSlide(player);
+    }
   }
   if (player.speedRetentionTimer === 0) {
     player.retainedSpeed = 0;
@@ -9441,7 +9442,9 @@ function updatePlayer(run, data, state, dt, input) {
   }
 
   if (player.onGround) {
-    if (crouchPressed && tryStartSlide(player, data, config, moveAxis)) {
+    if (player.slideExitPending) {
+      tryExitCrouch(player, data);
+    } else if (crouchPressed && tryStartSlide(player, data, config, moveAxis)) {
       playGameSfx("slide", { cooldownMs: 140 });
       // Slide startup already resized the player and preserved the incoming speed.
     } else if (player.slideTimer > 0) {
@@ -9459,6 +9462,10 @@ function updatePlayer(run, data, state, dt, input) {
     refillRecoilShot(player, config);
     player.sprintJumpCarryTimer = 0;
     player.sprintJumpCarrySpeed = 0;
+  }
+  if (player.slideExitPending && player.onGround) {
+    armSprintAfterSlide(player, data, config, moveAxis);
+    clearSlideExit(player);
   }
 
   if (recoilShotPressed) {
@@ -9559,7 +9566,24 @@ function updatePlayer(run, data, state, dt, input) {
     ) {
       const airDashDistanceScale = (getJumpMaxHeight(data, config) * AIR_DASH_DISTANCE_MULTIPLIER) / Math.max(1, Number(config.dashDistance ?? 1));
       startDash(player, run, config, pendingDashX, pendingDashY, airDashDistanceScale, false);
+      if (pendingDashY > 0.001 && Math.abs(pendingDashX) <= 0.001) {
+        player.downDashActive = true;
+      }
     }
+  }
+
+  if (
+    crouchPressed &&
+    !recoilMovementLocked &&
+    !player.onGround &&
+    !wantsWallRun &&
+    player.dashTimer === 0 &&
+    player.dashWindupTimer === 0 &&
+    player.wallJumpLockTimer === 0 &&
+    player.height === player.standHeight &&
+    !player.braceHolding
+  ) {
+    startAirDownDash(player, run, config);
   }
 
   if (
@@ -9607,7 +9631,10 @@ function updatePlayer(run, data, state, dt, input) {
   }
 
   if (player.dashTimer > 0) {
-    player.dashTimer = Math.max(0, player.dashTimer - dt);
+    const downDashActive = Boolean(player.downDashActive && player.dashStartedAirborne);
+    player.dashTimer = downDashActive
+      ? Math.max(EPSILON, player.dashTimer - dt)
+      : Math.max(0, player.dashTimer - dt);
     const dashSpeed = getDashSpeed(config, player);
     player.vx = dashSpeed * (player.dashVectorX ?? player.dashDirection ?? 1);
     player.vy = dashSpeed * (player.dashVectorY ?? 0);
@@ -9628,6 +9655,41 @@ function updatePlayer(run, data, state, dt, input) {
       dashStartedAirborne &&
       (contacts.dashBlocked || contacts.hitHead || contacts.onGround)
     );
+    const downDashLanded = Boolean(downDashActive && contacts.onGround);
+    if (downDashLanded) {
+      player.dashTimer = 0;
+      player.dashWindupTimer = 0;
+      player.downDashActive = false;
+      player.dashStartedAirborne = false;
+      player.onGround = true;
+      player.wasOnGround = true;
+      player.standingOnDynamicId = contacts.groundEntityId ?? null;
+      syncPlayerWallContact(player, contacts);
+      player.wallSliding = false;
+      player.wallGraceTimer = 0;
+      player.wallGraceDirection = 0;
+      player.wallGraceWallId = null;
+      player.wallSlideGraceTimer = 0;
+      player.wallSlideGraceDirection = 0;
+      refreshWallActionTimeoutLocks(player, activeBraceWall);
+      releaseRecoilCameraAfterLanding(player, run);
+      refillDashFromGround(player, config);
+      refillRecoilShot(player, config);
+      clearAirDashHover(player);
+      clearHover(player);
+      clearRecoilSpin(player);
+      player.coyoteTimer = config.coyoteTimeMs / 1000;
+      playGameSfx("land", { intensity: contacts.landingSpeed, cooldownMs: 70 });
+      updatePlayerLastSafeGround(player, data);
+      triggerDownDashLandingAttack(run, data, config, contacts);
+      performJump(player, run, config.jumpVelocity * DOWN_DASH_AUTO_JUMP_VELOCITY_RATIO, config);
+      armSprintAfterDownDashJump(player, config, moveAxis);
+      player.bufferedLandingJumpActive = true;
+      updateMovementVfx(run, data, dt);
+      player.jumpHeldLastFrame = jumpHeld;
+      setMovementState(player);
+      return;
+    }
     if (airDashHitTerrain) {
       stopAirDashOnTerrainCollision(player);
       armSprintAfterAirDash(player, config, moveAxis);
@@ -9686,6 +9748,7 @@ function updatePlayer(run, data, state, dt, input) {
 
     if (player.dashTimer === 0) {
       player.canInteract = true;
+      player.downDashActive = false;
     } else if (player.onGround) {
       player.crouchBlocked = false;
     }
@@ -9711,6 +9774,7 @@ function updatePlayer(run, data, state, dt, input) {
     }
     if (player.dashTimer === 0) {
       player.dashStartedAirborne = false;
+      player.downDashActive = false;
     }
 
     if (!dashStartedAirborne && landed && player.jumpBufferTimer > 0 && player.height === player.standHeight) {
@@ -9910,8 +9974,40 @@ function updatePlayer(run, data, state, dt, input) {
     const targetSpeed = player.sprintJumpCarryTimer > 0 && moveAxis !== 0
       ? moveAxis * Math.max(Math.abs(baseTargetSpeed), Math.abs(player.sprintJumpCarrySpeed))
       : baseTargetSpeed;
-    const addForceMaxSpeed = targetSpeed * getMomentumAddForceMaxSpeedMultiplier(player, config);
-    applyHorizontalAddForceMovement(player, config, moveAxis, addForceMaxSpeed, dt);
+    const momentumTargetSpeed = targetSpeed * getMomentumSpeedMultiplier(player, config);
+
+    const airControl = config.airControlMultiplier ?? 1;
+    const accel = player.onGround
+      ? config.groundAccel
+      : config.groundAccel * airControl;
+    const decel = player.onGround
+      ? config.groundDecel
+      : config.groundDecel * airControl;
+    const currentDirection = Math.sign(player.vx);
+    const targetDirection = Math.sign(momentumTargetSpeed);
+    const preservingAirInertia = (
+      !player.onGround &&
+      Math.abs(player.vx) > Math.abs(momentumTargetSpeed) &&
+      (moveAxis === 0 || currentDirection === targetDirection)
+    );
+    const reversingAirDirection = (
+      !player.onGround &&
+      moveAxis !== 0 &&
+      currentDirection !== 0 &&
+      targetDirection !== 0 &&
+      currentDirection !== targetDirection
+    );
+
+    const stopDecel = moveAxis === 0 && player.onGround
+      ? getStopInertiaDecel(player, config, decel)
+      : decel;
+    let horizontalChangeRate = moveAxis !== 0 ? accel : stopDecel;
+    if (preservingAirInertia) {
+      horizontalChangeRate = decel * (config.airInertiaDecelMultiplier ?? 0.18);
+    } else if (reversingAirDirection) {
+      horizontalChangeRate = decel * (config.airTurnDecelMultiplier ?? 0.52);
+    }
+    player.vx = approach(player.vx, momentumTargetSpeed, horizontalChangeRate * dt);
 
     if (
       player.onGround &&
@@ -9952,6 +10048,11 @@ function updatePlayer(run, data, state, dt, input) {
     if (moveAxis !== 0) {
       player.facing = moveAxis;
     }
+  }
+
+  if (player.slideExitPending && player.onGround) {
+    armSprintAfterSlide(player, data, config, moveAxis);
+    clearSlideExit(player);
   }
 
   if (
@@ -10255,6 +10356,127 @@ function getAttackRect(player) {
   );
 }
 
+function getDownDashImpactRect(player, config = {}) {
+  const width = Math.max(96, Number(config.downDashImpactWidth ?? player.width * 3.4));
+  const height = Math.max(42, Number(config.downDashImpactHeight ?? player.height * 0.88));
+  const upwardOverlap = Math.max(0, Number(config.downDashImpactUpOverlap ?? 12));
+  const footX = player.x + player.width * 0.5;
+  const footY = player.y + player.height;
+  return createRect(
+    footX - width * 0.5,
+    footY - upwardOverlap,
+    width,
+    height,
+  );
+}
+
+function applyDownDashImpactDamage(run, data, target, damage, impactRect) {
+  if (
+    !target ||
+    isEntityDisabled(target) ||
+    target.dead ||
+    target.state === "dead" ||
+    target.state === "released" ||
+    ((target.type === "humanoid" || target.type === "humanoidEnemy") && isHumanoidDamageImmune(run, target)) ||
+    !rectsOverlap(impactRect, target)
+  ) {
+    return false;
+  }
+
+  target.hp = Math.max(0, Number(target.hp ?? target.maxHp ?? damage) - damage);
+  target.hitFlash = Math.max(target.hitFlash ?? 0, 0.18);
+  const hitX = target.x + target.width * 0.5;
+  const hitY = Math.max(target.y + 8, Math.min(impactRect.y + impactRect.height * 0.5, target.y + target.height * 0.65));
+  spawnDamageNumber(run, hitX, hitY - 12, damage, "#ffd6ba", "CRUSH", {
+    critical: true,
+    scale: 0.92,
+  });
+  spawnDirectedParticles(run, hitX, hitY, 10, "#ffd6ba", 0, -1, 340, 1.15);
+
+  if (target.type === "guard" && target.state !== "dead" && target.state !== "released") {
+    target.state = "chase";
+    target.wasProvoked = true;
+  }
+  if (target.type === "ritualist" && target.state !== "dead" && target.state !== "released") {
+    target.state = "hostile";
+    target.wasProvoked = true;
+  }
+  if (target.id?.startsWith("shade")) {
+    target.active = true;
+  }
+
+  if (target.hp === 0) {
+    if (target.type === "hostileDrone") {
+      destroyHostileDrone(run, target);
+    } else if (target.type === "humanoid" || target.type === "humanoidEnemy") {
+      defeatHumanoidEnemy(run, data, target);
+    } else if (target.type === "guard" || target.type === "ritualist") {
+      resolveHarvest(run, target);
+    } else {
+      target.dead = true;
+      spawnParticles(run, hitX, hitY, 12, "#9dd8ff");
+    }
+  }
+
+  return true;
+}
+
+function triggerDownDashLandingAttack(run, data, config, contacts) {
+  const player = run?.player;
+  if (!player) {
+    return;
+  }
+
+  const impactRect = getDownDashImpactRect(player, config);
+  const impactX = player.x + player.width * 0.5;
+  const impactY = player.y + player.height;
+  const baseDamage = Math.max(
+    player.attackDamage ?? data.player?.attackDamage ?? 1,
+    Number(config.downDashImpactDamage ?? data.player?.downDashImpactDamage ?? 48),
+  );
+  let hitCount = 0;
+  const liveTargets = [
+    run.encounters.guard,
+    run.encounters.ritualist,
+    ...run.threats,
+    ...(run.hostileDrones || []),
+    ...(run.humanoidEnemies || []),
+  ];
+
+  for (const target of liveTargets) {
+    if (applyDownDashImpactDamage(run, data, target, baseDamage, impactRect)) {
+      hitCount += 1;
+    }
+  }
+
+  for (const crate of run.lootCrates || []) {
+    if (crate.searched || crate.spilled || crate.broken || !rectsOverlap(impactRect, crate)) {
+      continue;
+    }
+    const directionX = Math.sign((crate.x + crate.width * 0.5) - impactX) || 1;
+    if (damageLootCrate(run, crate, Math.max(baseDamage, crate.maxHp ?? crate.hp ?? 1), directionX, -0.45, crate.x + crate.width * 0.5, crate.y + crate.height * 0.5)) {
+      hitCount += 1;
+    }
+  }
+
+  run.attackFx.push({
+    type: "downDashShockwave",
+    x: impactX,
+    y: impactY,
+    width: impactRect.width,
+    height: impactRect.height,
+    landingSpeed: contacts?.landingSpeed ?? 0,
+    hit: hitCount > 0,
+    life: 0.28,
+    duration: 0.28,
+  });
+  spawnDirectedParticles(run, impactX, impactY - 4, 18, "#f6d36f", 0, -1, 420, 1.75);
+  spawnDirectedParticles(run, impactX, impactY + 2, 12, "#93eaff", 0, -1, 260, 2.2);
+  if (hitCount > 0) {
+    playGameSfx("impact", { cooldownMs: 80 });
+  }
+}
+
 function resolveHarvest(run, encounter, abilityId = "threatSense") {
   if (encounter.outcome) {
     return;
@@ -10306,6 +10528,9 @@ function updateAttackHits(run, data) {
     if (target.dead || target.state === "dead" || target.state === "released") {
       continue;
     }
+    if ((target.type === "humanoid" || target.type === "humanoidEnemy") && isHumanoidDamageImmune(run, target)) {
+      continue;
+    }
     if (!rectsOverlap(attackRect, target)) {
       continue;
     }
@@ -10339,7 +10564,7 @@ function updateAttackHits(run, data) {
       if (target.type === "hostileDrone") {
         destroyHostileDrone(run, target);
       } else if (target.type === "humanoid" || target.type === "humanoidEnemy") {
-        knockDownHumanoidEnemy(run, data, target);
+        defeatHumanoidEnemy(run, data, target);
       } else if (target.type === "guard" || target.type === "ritualist") {
         resolveHarvest(run, target);
       } else {
@@ -11350,7 +11575,7 @@ function isHumanoidWallAhead(enemy, data, direction, run = null) {
     width: enemy.width,
     height: Math.max(1, enemy.height - 8),
   };
-  return getCollisionPlatforms(data, run).some((platform) => (
+  return getCollisionPlatforms(data, run, enemy).some((platform) => (
     !isSlopePlatform(platform) &&
     rectsOverlap(probe, platform)
   ));
@@ -11405,6 +11630,75 @@ function updateHumanoidGroundPhysics(enemy, data, dt, direction = 0, run = null)
   }
 }
 
+function getHumanoidMeleeAttackRect(enemy) {
+  const solid = getHumanoidSolidRect(enemy) || enemy;
+  const direction = Math.sign(enemy.facing || 1) || 1;
+  const range = Math.max(8, enemy.attackRange ?? enemy.meleeRange ?? 44);
+  const overlap = Math.min(10, Math.max(0, solid.width * 0.18));
+  return {
+    x: direction > 0 ? solid.x + solid.width - overlap : solid.x - range + overlap,
+    y: solid.y,
+    width: range,
+    height: solid.height,
+  };
+}
+
+function applyHumanoidMeleeKnockback(run, enemy, direction) {
+  const player = run?.player;
+  if (!player) {
+    return;
+  }
+  const knockbackX = Math.max(0, Number(enemy.knockbackX ?? enemy.meleeKnockbackX ?? 460));
+  const knockbackY = Math.max(0, Number(enemy.knockbackY ?? enemy.meleeKnockbackY ?? 120));
+  const pushDirection = Math.sign(direction) || Math.sign(player.x - enemy.x) || 1;
+  player.vx = pushDirection * Math.max(Math.abs(player.vx ?? 0), knockbackX);
+  if (knockbackY > 0) {
+    player.vy = Math.min(player.vy ?? 0, -knockbackY);
+  }
+}
+
+function updateHumanoidMeleeEnemy(run, data, enemy, dt, canSeePlayer, playerCenter) {
+  const center = getHumanoidCenter(enemy);
+  const direction = playerCenter.x >= center.x ? 1 : -1;
+  enemy.facing = direction;
+
+  const horizontalDistance = Math.abs(playerCenter.x - center.x);
+  const stopDistance = Math.max(enemy.attackRange ?? 44, enemy.width * 0.7);
+  const chaseDirection = canSeePlayer && horizontalDistance > stopDistance ? direction : 0;
+  const previousX = enemy.x;
+  const previousY = enemy.y;
+  updateHumanoidGroundPhysics(enemy, data, dt, chaseDirection, run);
+  if (enemy.physicsSolid === true) {
+    carryPlayerOnDynamicSolid(run, enemy, previousX, previousY, data);
+  }
+
+  const attackRect = getHumanoidMeleeAttackRect(enemy);
+  const canAttack = canSeePlayer && rectsOverlap(run.player, attackRect);
+  enemy.trigger = canAttack
+    ? clamp((enemy.trigger ?? 0) + dt * (enemy.triggerRate ?? 12), 0, 1)
+    : Math.max(0, (enemy.trigger ?? 0) - dt * 3);
+  if (canAttack && enemy.attackCooldown === 0) {
+    const damaged = damagePlayer(run, enemy.damage ?? 14, direction, enemy.attackMessage || "Melee brute hit.");
+    enemy.attackCooldown = enemy.fireCooldown ?? enemy.attackCooldownDuration ?? 1.05;
+    enemy.trigger = 0;
+    if (damaged) {
+      applyHumanoidMeleeKnockback(run, enemy, direction);
+      enemy.hitFlash = Math.max(enemy.hitFlash ?? 0, 0.16);
+      spawnDirectedParticles(
+        run,
+        attackRect.x + attackRect.width * 0.5,
+        attackRect.y + attackRect.height * 0.62,
+        8,
+        "#f6d36f",
+        direction,
+        -0.05,
+        260,
+        0.45,
+      );
+    }
+  }
+}
+
 function updateHumanoidEnemies(run, data, dt) {
   const enemies = run.humanoidEnemies || [];
   if (!enemies.length) {
@@ -11419,6 +11713,14 @@ function updateHumanoidEnemies(run, data, dt) {
     }
     enemy.hitFlash = Math.max(0, (enemy.hitFlash ?? 0) - dt);
     enemy.attackCooldown = Math.max(0, (enemy.attackCooldown ?? enemy.initialCooldown ?? 0.9) - dt);
+
+    if (!isHumanoidVaultActivated(run, enemy)) {
+      enemy.active = false;
+      enemy.trigger = 0;
+      enemy.vx = 0;
+      enemy.vy = 0;
+      continue;
+    }
 
     if (enemy.state === "knockedDown") {
       updateKnockedDownHumanoid(run, data, enemy, dt);
@@ -11441,6 +11743,11 @@ function updateHumanoidEnemies(run, data, dt) {
     if (!enemy.active) {
       const direction = getHumanoidPatrolDirection(enemy, data, run);
       updateHumanoidGroundPhysics(enemy, data, dt, direction, run);
+      continue;
+    }
+
+    if (isHumanoidMeleeEnemy(enemy)) {
+      updateHumanoidMeleeEnemy(run, data, enemy, dt, canSeePlayer, playerCenter);
       continue;
     }
 
@@ -12781,15 +13088,29 @@ function resetVaultRewindStalkerAfterRewind(run, stalker) {
   stalker.collisionCooldown = 0.35;
 }
 
+function resetVaultEscapeTimerAfterRewind(run) {
+  if (!run?.vaultEscape) {
+    return;
+  }
+  const duration = Math.max(1, Number(run.vaultEscape.duration ?? run.vaultEscape.timeLeft ?? 60));
+  run.vaultEscape.active = true;
+  run.vaultEscape.failed = false;
+  run.vaultEscape.lockdownActive = false;
+  run.vaultEscape.lockdownTimer = 0;
+  run.vaultEscape.duration = duration;
+  run.vaultEscape.timeLeft = duration;
+}
+
 function triggerVaultRewindCollision(run, stalker) {
   const collisionX = stalker.x + stalker.width * 0.5;
   const collisionY = stalker.y + stalker.height * 0.5;
   if (!restoreVaultRewindPlayerSnapshot(run, stalker.snapshot)) {
     return false;
   }
+  resetVaultEscapeTimerAfterRewind(run);
   stalker.rewinds = Math.max(0, Math.floor(Number(stalker.rewinds) || 0)) + 1;
   resetVaultRewindStalkerAfterRewind(run, stalker);
-  pushNotice(run, "Vault echo contact. Returned to vault start.");
+  pushNotice(run, "Vault echo contact. Returned to vault start. Timer reset.");
   spawnParticles(run, collisionX, collisionY, 18, "#a78bff");
   spawnParticles(run, run.player.x + run.player.width * 0.5, run.player.y + run.player.height * 0.5, 16, "#93eaff");
   playGameSfx("damage", { cooldownMs: 180 });
@@ -13407,13 +13728,14 @@ function resetPlayerForLevelTransition(run, data, entranceId) {
   player.dashVectorY = 0;
   player.dashDistanceScale = 1;
   player.dashStartedAirborne = false;
+  player.downDashActive = false;
   player.verticalMomentum = 0;
   player.verticalMomentumTimer = 0;
   player.verticalMomentumStage = 0;
   player.verticalMomentumFlashTimer = 0;
   player.verticalMomentumLastAction = null;
   player.verticalMomentumBoostActive = false;
-  player.slideTimer = 0;
+  clearSlide(player);
   clearAirDashHover(player);
   player.airDashHoverConsumed = false;
   player.hoverActive = false;
@@ -16806,6 +17128,7 @@ export function updateGame(state, data, dt) {
       state.run.player.attackWindow = 0;
       state.run.player.dashTimer = 0;
       state.run.player.dashWindupTimer = 0;
+      state.run.player.downDashActive = false;
       state.run.player.lightActive = false;
     }
   }

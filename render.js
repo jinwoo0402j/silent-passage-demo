@@ -7,7 +7,7 @@ import {
   getShelterUpgradeCost,
   getShelterUpgradeLevel,
   hasUnlocked,
-} from "./state.js?v=20260701-vault-echo-v3";
+} from "./state.js?v=20260702-down-dash-sprint-v3";
 import { getShelterSubtitleCharsPerSecond } from "./game-options.js?v=20260619-text-speed-v1";
 import { clamp, formatOutcome, lerp } from "./utils.js";
 
@@ -2943,8 +2943,113 @@ function isHumanoidDrawable(entity) {
   );
 }
 
-function drawHumanoidEnemy(ctx, enemy) {
+function isMeleeBruteEnemyRender(enemy) {
+  return Boolean(
+    enemy &&
+    (
+      enemy.attackPattern === "melee" ||
+      enemy.meleeEnemy === true ||
+      enemy.visualKind === "meleeBrute" ||
+      enemy.enemyKind === "meleeBrute"
+    )
+  );
+}
+
+function isMeleeBruteVaultGatedRender(enemy) {
+  return isMeleeBruteEnemyRender(enemy) && enemy.activateOnVault !== false;
+}
+
+function isMeleeBruteVaultActivatedRender(run, enemy) {
+  if (!isMeleeBruteVaultGatedRender(enemy)) {
+    return true;
+  }
+  const vault = run?.vaultEscape;
+  return Boolean(
+    vault?.active ||
+    vault?.lockdownActive ||
+    vault?.completed ||
+    vault?.doorId
+  );
+}
+
+function drawCompactHumanoidStatusBars(ctx, enemy, triggerLimit = 4.5) {
+  const hpRatio = clamp((enemy.hp ?? enemy.maxHp ?? 100) / Math.max(1, enemy.maxHp ?? 100), 0, 1);
+  const staggerRatio = clamp((enemy.stagger ?? 0) / Math.max(1, enemy.staggerMax ?? 100), 0, 1);
+  const triggerRatio = clamp((enemy.trigger ?? 0) / Math.max(0.001, triggerLimit), 0, 1);
+  const breakActive = (enemy.staggerBreakTimer ?? 0) > 0;
+  const barX = enemy.x;
+  const barW = enemy.width;
+
+  ctx.fillStyle = "rgba(255,255,255,0.14)";
+  ctx.fillRect(barX, enemy.y - 18, barW, 4);
+  ctx.fillStyle = "#dce7ec";
+  ctx.fillRect(barX, enemy.y - 18, barW * hpRatio, 4);
+  if (staggerRatio > 0.02 || breakActive) {
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.fillRect(barX, enemy.y - 12, barW, 3);
+    ctx.fillStyle = breakActive ? "#e7f47e" : "rgba(231, 244, 126, 0.86)";
+    ctx.fillRect(barX, enemy.y - 12, barW * (breakActive ? 1 : staggerRatio), 3);
+  }
+  if (triggerRatio > 0.02) {
+    ctx.fillStyle = "rgba(255, 190, 102, 0.84)";
+    ctx.fillRect(barX, enemy.y - 7, barW * triggerRatio, 3);
+  }
+}
+
+function drawMeleeBruteEnemy(ctx, enemy, data, run) {
+  const assetKey = enemy.spriteAssetKey || enemy.artAssetKey || "meleeBruteEnemy";
+  const image = getImageAsset(enemy.spriteSrc || data?.art?.[assetKey]?.src);
+  const cx = enemy.x + enemy.width * 0.5;
+  const footY = enemy.y + enemy.height;
+  const hitFlash = enemy.hitFlash > 0;
+  const dormant = !isMeleeBruteVaultActivatedRender(run, enemy);
+
+  ctx.save();
+  ctx.fillStyle = dormant ? "rgba(0,0,0,0.18)" : "rgba(0,0,0,0.28)";
+  ctx.beginPath();
+  ctx.ellipse(cx, footY - 3, enemy.width * 0.58, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (image && image.complete && image.naturalWidth) {
+    const facing = Math.sign(enemy.facing || -1) || -1;
+    const sourceFacing = Math.sign(enemy.sourceFacing ?? -1) || -1;
+    const smoothing = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.filter = dormant
+      ? "grayscale(1) contrast(0.92) brightness(0.62)"
+      : hitFlash
+        ? "brightness(1.7)"
+        : "none";
+    ctx.translate(cx, footY);
+    ctx.scale(facing === sourceFacing ? 1 : -1, 1);
+    ctx.drawImage(image, -enemy.width * 0.5, -enemy.height, enemy.width, enemy.height);
+    ctx.filter = "none";
+    ctx.imageSmoothingEnabled = smoothing;
+  } else {
+    const body = dormant ? "#6f7376" : hitFlash ? "#f8fbfd" : "#b69125";
+    ctx.fillStyle = body;
+    ctx.strokeStyle = "rgba(45,35,16,0.75)";
+    ctx.lineWidth = 2;
+    ctx.fillRect(enemy.x + enemy.width * 0.1, enemy.y + enemy.height * 0.08, enemy.width * 0.8, enemy.height * 0.62);
+    ctx.strokeRect(enemy.x + enemy.width * 0.1, enemy.y + enemy.height * 0.08, enemy.width * 0.8, enemy.height * 0.62);
+    ctx.fillStyle = dormant ? "#4e5356" : "#6f5b20";
+    ctx.fillRect(enemy.x + enemy.width * 0.08, enemy.y + enemy.height * 0.72, enemy.width * 0.34, enemy.height * 0.22);
+    ctx.fillRect(enemy.x + enemy.width * 0.58, enemy.y + enemy.height * 0.72, enemy.width * 0.34, enemy.height * 0.22);
+  }
+  ctx.restore();
+
+  if (!dormant) {
+    drawCompactHumanoidStatusBars(ctx, enemy, 1);
+  }
+  return true;
+}
+
+function drawHumanoidEnemy(ctx, enemy, data, run) {
   if (!isHumanoidDrawable(enemy)) {
+    return;
+  }
+
+  if (isMeleeBruteEnemyRender(enemy) && drawMeleeBruteEnemy(ctx, enemy, data, run)) {
     return;
   }
 
@@ -3089,8 +3194,8 @@ function drawHumanoidEnemy(ctx, enemy) {
   }
 }
 
-function drawHumanoidEnemies(ctx, run) {
-  (run.humanoidEnemies || []).forEach((enemy) => drawHumanoidEnemy(ctx, enemy));
+function drawHumanoidEnemies(ctx, run, data) {
+  (run.humanoidEnemies || []).forEach((enemy) => drawHumanoidEnemy(ctx, enemy, data, run));
 }
 
 function drawHostileCrow(ctx, run, crow) {
@@ -5512,6 +5617,43 @@ function drawRunInventoryOverlay(ctx, state, data, theme) {
 
 function drawAttackFx(ctx, run) {
   run.attackFx.forEach((effect) => {
+    if (effect.type === "downDashShockwave") {
+      const duration = Math.max(0.001, effect.duration ?? 0.28);
+      const alpha = clamp((effect.life ?? 0) / duration, 0, 1);
+      const progress = 1 - alpha;
+      const width = Math.max(64, effect.width ?? 140);
+      const height = Math.max(32, effect.height ?? 64);
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = Math.min(1, alpha * 1.45);
+
+      const glow = ctx.createRadialGradient(effect.x, effect.y, 0, effect.x, effect.y, width * 0.62);
+      glow.addColorStop(0, `rgba(255, 248, 198, ${0.75 * alpha})`);
+      glow.addColorStop(0.34, `rgba(246, 211, 111, ${0.42 * alpha})`);
+      glow.addColorStop(1, "rgba(147, 234, 255, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.ellipse(effect.x, effect.y, width * (0.22 + progress * 0.5), height * (0.14 + progress * 0.2), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(245, 248, 251, ${0.86 * alpha})`;
+      ctx.lineWidth = 3 + progress * 4;
+      ctx.beginPath();
+      ctx.ellipse(effect.x, effect.y + height * 0.08, width * (0.28 + progress * 0.44), height * (0.1 + progress * 0.16), 0, Math.PI * 0.04, Math.PI * 0.96);
+      ctx.stroke();
+
+      ctx.strokeStyle = effect.hit
+        ? `rgba(255, 214, 128, ${0.72 * alpha})`
+        : `rgba(147, 234, 255, ${0.52 * alpha})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(effect.x, effect.y - height * (0.5 + progress * 0.1));
+      ctx.lineTo(effect.x, effect.y + height * (0.62 + progress * 0.32));
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
     ctx.strokeStyle = `rgba(244, 239, 226, ${effect.life / 0.12})`;
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -8797,7 +8939,7 @@ function renderExpedition(ctx, state, data) {
   });
 
   drawDroneTelegraphs(ctx, run);
-  drawHumanoidEnemies(ctx, run);
+  drawHumanoidEnemies(ctx, run, data);
   drawVaultRewindStalker(ctx, run, data, state.pulse);
   drawHostileDrones(ctx, run);
   drawEnemyShots(ctx, run);
