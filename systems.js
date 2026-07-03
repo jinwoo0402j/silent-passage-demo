@@ -398,6 +398,13 @@ const AIR_DASH_DISTANCE_MULTIPLIER = 1.25;
 const AIR_DASH_INERTIA_RETAIN_RATIO = 0.25;
 const DOWN_DASH_AUTO_JUMP_HEIGHT_RATIO = 0.5;
 const DOWN_DASH_AUTO_JUMP_VELOCITY_RATIO = Math.sqrt(DOWN_DASH_AUTO_JUMP_HEIGHT_RATIO);
+const MELEE_KNOCKBACK_MIN_TILES = 2.25;
+const MELEE_KNOCKBACK_SPEED_PER_TILE = 22.5;
+const MELEE_KNOCKBACK_MIN_DURATION = 0.18;
+const MELEE_KNOCKBACK_DURATION_PADDING = 1.35;
+const MELEE_CONTACT_ATTACK_SECONDS = 1;
+const WALL_SLIDE_SLOW_SECONDS = 0.2;
+const WALL_SLIDE_SLOW_FALL_MULTIPLIER = 0.18;
 const CELESTE_END_DASH_SPEED_RATIO = 2 / 3;
 const LOOT_RARITY_RANKS = {
   common: 0,
@@ -3614,6 +3621,53 @@ function getWaterPlatforms(data) {
   return (data.platforms || []).filter((platform) => isWaterPlatform(platform));
 }
 
+function getLevelTileSize(data) {
+  return Math.max(8, Number(data?.scale?.tileSize) || 32);
+}
+
+function clearPlayerMeleeKnockback(player) {
+  if (!player) {
+    return;
+  }
+  player.meleeKnockbackTimer = 0;
+  player.meleeKnockbackDirection = 0;
+  player.meleeKnockbackSpeed = 0;
+  player.meleeKnockbackRemaining = 0;
+}
+
+function isPlayerMeleeKnockbackActive(player) {
+  return Boolean(
+    player &&
+    (player.meleeKnockbackTimer ?? 0) > 0 &&
+    (player.meleeKnockbackRemaining ?? 0) > 0 &&
+    (player.meleeKnockbackDirection ?? 0) !== 0
+  );
+}
+
+function applyPlayerMeleeKnockbackVelocity(player) {
+  if (!isPlayerMeleeKnockbackActive(player)) {
+    return false;
+  }
+  const direction = Math.sign(player.meleeKnockbackDirection) || 1;
+  const speed = Math.max(0, Number(player.meleeKnockbackSpeed ?? 0));
+  player.vx = direction * Math.max(Math.abs(player.vx ?? 0), speed);
+  return true;
+}
+
+function updatePlayerMeleeKnockbackAfterMove(player, previousX, contacts, dt) {
+  if (!isPlayerMeleeKnockbackActive(player)) {
+    return;
+  }
+  const direction = Math.sign(player.meleeKnockbackDirection) || 1;
+  const moved = Math.max(0, (player.x - previousX) * direction);
+  player.meleeKnockbackRemaining = Math.max(0, (player.meleeKnockbackRemaining ?? 0) - moved);
+  player.meleeKnockbackTimer = Math.max(0, (player.meleeKnockbackTimer ?? 0) - dt);
+  const blocked = direction < 0 ? contacts?.wallLeft : contacts?.wallRight;
+  if (blocked || player.meleeKnockbackRemaining <= 0 || player.meleeKnockbackTimer <= 0) {
+    clearPlayerMeleeKnockback(player);
+  }
+}
+
 function isPlayerTouchingWater(player, data) {
   const waterTiles = getWaterPlatforms(data);
   if (!waterTiles.length) {
@@ -3679,7 +3733,7 @@ function resetPlayerAfterWater(run, data) {
   player.braceHoldActive = false;
   player.dashTimer = 0;
   player.dashWindupTimer = 0;
-  player.downDashActive = false;
+  clearDownDashState(player);
   clearSlide(player);
   clearZipLine(player);
   snapCameraToPlayer(run, data);
@@ -3909,7 +3963,7 @@ function recallPlayerToLastSafeGround(run, data) {
   player.wasOnGround = true;
   player.dashTimer = 0;
   player.dashWindupTimer = 0;
-  player.downDashActive = false;
+  clearDownDashState(player);
   player.dashCarryTimer = 0;
   player.dashCarrySpeed = 0;
   player.sprintJumpCarryTimer = 0;
@@ -6185,6 +6239,89 @@ function clearWallRun(player) {
   player.wallRunWallId = null;
 }
 
+function getWallSlideSlowSeconds(config) {
+  const rawMs = Number(config?.wallSlideSlowMs ?? config?.wallSlideIntroSlowMs);
+  if (Number.isFinite(rawMs)) {
+    return Math.max(0, rawMs / 1000);
+  }
+  return WALL_SLIDE_SLOW_SECONDS;
+}
+
+function getWallSlideMaxFallSpeed(config, baseMaxFallSpeed, player) {
+  const wallSlideMultiplier = clamp(config.wallSlideFallMultiplier ?? 0.4, 0.05, 1);
+  const slowMultiplier = clamp(
+    config.wallSlideSlowFallMultiplier ?? WALL_SLIDE_SLOW_FALL_MULTIPLIER,
+    0.02,
+    wallSlideMultiplier,
+  );
+  const multiplier = (player.wallSlideSlowTimer ?? 0) > 0 ? slowMultiplier : wallSlideMultiplier;
+  return Math.max(60, baseMaxFallSpeed * multiplier);
+}
+
+function getWallSlideContactKey(player) {
+  const direction = getWallSlideDirection(player);
+  if (direction === 0) {
+    return null;
+  }
+  if (!player.wallContactId && player.wallSlideSlowWallKey?.startsWith(`${direction}:`)) {
+    return player.wallSlideSlowWallKey;
+  }
+  return `${direction}:${player.wallContactId || "wall"}`;
+}
+
+function getWallSlideDirection(player) {
+  const contactDirection = Math.sign(player?.wallDirection || 0) || 0;
+  if (contactDirection !== 0) {
+    return contactDirection;
+  }
+  if ((player?.wallSlideGraceTimer ?? 0) > 0) {
+    return Math.sign(player?.wallSlideGraceDirection || 0) || 0;
+  }
+  return 0;
+}
+
+function canWallSlide(player) {
+  const wallSlideDirection = getWallSlideDirection(player);
+  return Boolean(
+    player &&
+    !player.onGround &&
+    wallSlideDirection !== 0 &&
+    player.wallJumpLockTimer === 0 &&
+    player.dashTimer === 0 &&
+    player.dashWindupTimer === 0 &&
+    !player.wallRunActive &&
+    !player.braceHolding &&
+    player.height === player.standHeight &&
+    player.vy >= -EPSILON
+  );
+}
+
+function updateWallSlideState(player, config, wasWallSliding) {
+  if (!player.onGround && player.wallDirection !== 0) {
+    player.wallSlideGraceTimer = Math.max(
+      player.wallSlideGraceTimer ?? 0,
+      (config.wallSlideGraceMs ?? 80) / 1000,
+    );
+    player.wallSlideGraceDirection = player.wallDirection;
+  }
+
+  if (!canWallSlide(player)) {
+    player.wallSliding = false;
+    player.wallSlideSlowWallKey = null;
+    player.wallSlideSlowDirection = 0;
+    player.wallSlideSlowTimer = 0;
+    return;
+  }
+  const wallKey = getWallSlideContactKey(player);
+  const slideDirection = getWallSlideDirection(player);
+  player.wallSliding = true;
+  if (!wasWallSliding || Math.sign(player.wallSlideSlowDirection || 0) !== slideDirection) {
+    player.wallSlideSlowTimer = getWallSlideSlowSeconds(config);
+  }
+  player.wallSlideSlowDirection = slideDirection;
+  player.wallSlideSlowWallKey = wallKey;
+}
+
 function getWallActionLimitSeconds(config, key) {
   const rawMs = Number(config?.[key] ?? DEFAULT_WALL_ACTION_LIMIT_MS);
   const limitMs = Number.isFinite(rawMs) ? rawMs : DEFAULT_WALL_ACTION_LIMIT_MS;
@@ -6402,7 +6539,7 @@ function refillDashFromGround(player, config) {
   player.dashCharges = player.dashMaxCount;
   player.dashAvailable = player.dashCharges > 0 && player.dashCooldownTimer === 0;
   player.airDashHoverConsumed = false;
-  player.downDashActive = false;
+  clearDownDashState(player);
 }
 
 function refillDashFromWall(player, config) {
@@ -6411,7 +6548,7 @@ function refillDashFromWall(player, config) {
   player.dashAvailable = true;
   player.dashCooldownTimer = 0;
   player.airDashHoverConsumed = false;
-  player.downDashActive = false;
+  clearDownDashState(player);
   player.dashResetActive = true;
 }
 
@@ -8532,7 +8669,7 @@ function startAirDashHover(player, run, config) {
   clearSlide(player);
   clearHover(player);
   clearRecoilSpin(player);
-  player.downDashActive = false;
+  clearDownDashState(player);
   syncDashCapacity(player, config);
   player.dashCharges = Math.max(0, player.dashCharges - 1);
   player.dashAvailable = false;
@@ -8594,7 +8731,7 @@ function startDash(player, run, config, direction, directionY = 0, distanceScale
   player.dashVectorY = dashY;
   player.dashDistanceScale = Math.max(0.05, Number(distanceScale) || 1);
   player.dashStartedAirborne = !player.onGround;
-  player.downDashActive = false;
+  clearDownDashState(player);
   player.dashWindupTimer = (config.dashWindupMs ?? 0) / 1000;
   player.dashTimer = player.dashWindupTimer > 0 ? 0 : getDashDurationSeconds(config);
   player.dashCooldownTimer = config.dashCooldownMs / 1000;
@@ -8630,7 +8767,7 @@ function retainAirDashInertia(value) {
 function stopAirDashOnTerrainCollision(player) {
   player.dashTimer = 0;
   player.dashWindupTimer = 0;
-  player.downDashActive = false;
+  clearDownDashState(player);
   player.vx = retainAirDashInertia(player.vx);
   player.vy = retainAirDashInertia(player.vy);
   player.dashCarrySpeed = retainAirDashInertia(player.dashCarrySpeed);
@@ -8644,9 +8781,46 @@ function stopAirDashOnTerrainCollision(player) {
   player.dashStartedAirborne = false;
 }
 
+function clearDownDashState(player) {
+  if (!player) {
+    return;
+  }
+  player.downDashActive = false;
+  player.downDashStartY = null;
+  player.downDashStartFootY = null;
+}
+
+function beginDownDash(player) {
+  if (!player) {
+    return;
+  }
+  player.downDashActive = true;
+  player.downDashStartY = player.y;
+  player.downDashStartFootY = player.y + player.height;
+}
+
+function getDownDashFallDistance(player) {
+  if (!player) {
+    return Infinity;
+  }
+  const currentFootY = player.y + player.height;
+  if (Number.isFinite(player.downDashStartFootY)) {
+    return Math.max(0, currentFootY - player.downDashStartFootY);
+  }
+  if (Number.isFinite(player.downDashStartY)) {
+    return Math.max(0, player.y - player.downDashStartY);
+  }
+  return Infinity;
+}
+
+function shouldSuppressDownDashLandingEffects(player, data, config) {
+  const threshold = Math.max(0, getJumpMaxHeight(data, config) - getLevelTileSize(data) * 0.5);
+  return getDownDashFallDistance(player) <= threshold + EPSILON;
+}
+
 function startAirDownDash(player, run, config) {
   startDash(player, run, config, 0, 1, 1, false);
-  player.downDashActive = true;
+  beginDownDash(player);
   player.airDashHoverConsumed = true;
 }
 
@@ -9241,6 +9415,7 @@ function updatePlayer(run, data, state, dt, input) {
   player.slideGroundGraceTimer = Math.max(0, (player.slideGroundGraceTimer ?? 0) - dt);
   player.wallGraceTimer = Math.max(0, player.wallGraceTimer - dt);
   player.wallSlideGraceTimer = Math.max(0, player.wallSlideGraceTimer - dt);
+  player.wallSlideSlowTimer = Math.max(0, (player.wallSlideSlowTimer ?? 0) - dt);
   player.speedRetentionTimer = Math.max(0, player.speedRetentionTimer - dt);
   player.braceCooldownTimer = Math.max(0, player.braceCooldownTimer - dt);
   if (player.braceCooldownTimer === 0) {
@@ -9567,7 +9742,7 @@ function updatePlayer(run, data, state, dt, input) {
       const airDashDistanceScale = (getJumpMaxHeight(data, config) * AIR_DASH_DISTANCE_MULTIPLIER) / Math.max(1, Number(config.dashDistance ?? 1));
       startDash(player, run, config, pendingDashX, pendingDashY, airDashDistanceScale, false);
       if (pendingDashY > 0.001 && Math.abs(pendingDashX) <= 0.001) {
-        player.downDashActive = true;
+        beginDownDash(player);
       }
     }
   }
@@ -9657,9 +9832,10 @@ function updatePlayer(run, data, state, dt, input) {
     );
     const downDashLanded = Boolean(downDashActive && contacts.onGround);
     if (downDashLanded) {
+      const suppressDownDashLandingEffects = shouldSuppressDownDashLandingEffects(player, data, config);
       player.dashTimer = 0;
       player.dashWindupTimer = 0;
-      player.downDashActive = false;
+      clearDownDashState(player);
       player.dashStartedAirborne = false;
       player.onGround = true;
       player.wasOnGround = true;
@@ -9681,10 +9857,12 @@ function updatePlayer(run, data, state, dt, input) {
       player.coyoteTimer = config.coyoteTimeMs / 1000;
       playGameSfx("land", { intensity: contacts.landingSpeed, cooldownMs: 70 });
       updatePlayerLastSafeGround(player, data);
-      triggerDownDashLandingAttack(run, data, config, contacts);
-      performJump(player, run, config.jumpVelocity * DOWN_DASH_AUTO_JUMP_VELOCITY_RATIO, config);
-      armSprintAfterDownDashJump(player, config, moveAxis);
-      player.bufferedLandingJumpActive = true;
+      if (!suppressDownDashLandingEffects) {
+        triggerDownDashLandingAttack(run, data, config, contacts);
+        performJump(player, run, config.jumpVelocity * DOWN_DASH_AUTO_JUMP_VELOCITY_RATIO, config);
+        armSprintAfterDownDashJump(player, config, moveAxis);
+        player.bufferedLandingJumpActive = true;
+      }
       updateMovementVfx(run, data, dt);
       player.jumpHeldLastFrame = jumpHeld;
       setMovementState(player);
@@ -9748,7 +9926,7 @@ function updatePlayer(run, data, state, dt, input) {
 
     if (player.dashTimer === 0) {
       player.canInteract = true;
-      player.downDashActive = false;
+      clearDownDashState(player);
     } else if (player.onGround) {
       player.crouchBlocked = false;
     }
@@ -9774,7 +9952,7 @@ function updatePlayer(run, data, state, dt, input) {
     }
     if (player.dashTimer === 0) {
       player.dashStartedAirborne = false;
-      player.downDashActive = false;
+      clearDownDashState(player);
     }
 
     if (!dashStartedAirborne && landed && player.jumpBufferTimer > 0 && player.height === player.standHeight) {
@@ -9960,6 +10138,8 @@ function updatePlayer(run, data, state, dt, input) {
     player.facing = player.wallRunDirection === 0 ? player.facing : player.wallRunDirection;
   } else if (player.slideTimer > 0 && player.onGround && updateSlide(player, config, dt)) {
     player.crouchBlocked = false;
+  } else if (applyPlayerMeleeKnockbackVelocity(player)) {
+    player.facing = Math.sign(player.vx) || player.facing;
   } else if (recoilMovementLocked) {
     // Preserve weapon recoil velocity while its inertia window is active.
   } else {
@@ -10158,6 +10338,9 @@ function updatePlayer(run, data, state, dt, input) {
       player.vy = baseMaxFallSpeed;
     }
   }
+  if (player.wallSliding && player.vy > 0 && baseMaxFallSpeed !== null) {
+    player.vy = Math.min(player.vy, getWallSlideMaxFallSpeed(config, baseMaxFallSpeed, player));
+  }
   if (player.attackAirHoldTimer > 0) {
     player.vy = approach(player.vy, 0, (config.attackAirHoldBrake ?? 4200) * dt);
   }
@@ -10166,7 +10349,9 @@ function updatePlayer(run, data, state, dt, input) {
   }
 
   const vxBeforeResolve = player.vx;
+  const xBeforeResolve = player.x;
   const contacts = resolvePlayerCollisions(player, data, dt, config, run);
+  updatePlayerMeleeKnockbackAfterMove(player, xBeforeResolve, contacts, dt);
   if (updateDamageBlockContact(run, data)) {
     updateMovementVfx(run, data, dt);
     player.jumpHeldLastFrame = jumpHeld;
@@ -10180,6 +10365,7 @@ function updatePlayer(run, data, state, dt, input) {
   player.onGround = contacts.onGround;
   player.standingOnDynamicId = contacts.onGround ? (contacts.groundEntityId ?? null) : null;
   syncPlayerWallContact(player, contacts);
+  const wasWallSliding = Boolean(player.wallSliding);
   player.wallSliding = false;
   refreshWallActionTimeoutLocks(player, activeBraceWall);
 
@@ -10200,8 +10386,10 @@ function updatePlayer(run, data, state, dt, input) {
     }
   }
 
-  player.wallSlideGraceTimer = 0;
-  player.wallSlideGraceDirection = 0;
+  updateWallSlideState(player, config, wasWallSliding);
+  if (player.wallSliding && player.vy > 0 && baseMaxFallSpeed !== null) {
+    player.vy = Math.min(player.vy, getWallSlideMaxFallSpeed(config, baseMaxFallSpeed, player));
+  }
 
   if (
     !player.onGround &&
@@ -10447,6 +10635,27 @@ function triggerDownDashLandingAttack(run, data, config, contacts) {
     if (applyDownDashImpactDamage(run, data, target, baseDamage, impactRect)) {
       hitCount += 1;
     }
+  }
+
+  for (const block of run.temporaryBlocks || []) {
+    if (isTemporaryBlockHidden(block) || !rectsOverlap(impactRect, block)) {
+      continue;
+    }
+    const blockCenterX = block.x + block.width * 0.5;
+    const blockCenterY = block.y + block.height * 0.5;
+    const hitX = clamp(blockCenterX, impactRect.x, impactRect.x + impactRect.width);
+    const hitY = clamp(blockCenterY, impactRect.y, impactRect.y + impactRect.height);
+    const directionX = Math.sign(blockCenterX - impactX) || 1;
+    if (isRecoilJumpStage5Block(block)) {
+      block.hitFlash = Math.max(block.hitFlash ?? 0, 0.16);
+      spawnDamageNumber(run, hitX, hitY - 12, 0, "#93eaff", "LV5");
+      spawnDirectedParticles(run, hitX, hitY, 7, "#93eaff", directionX, -0.2, 320, 0.7);
+      continue;
+    }
+    destroyTemporaryBlock(run, block, hitX, hitY, "CRUSH");
+    spawnConcreteBlockShards(run, block, hitX, hitY, directionX, -0.45, 16);
+    spawnDirectedParticles(run, hitX, hitY, 18, "#f5fbff", directionX, -0.35, 520, 0.95);
+    hitCount += 1;
   }
 
   for (const crate of run.lootCrates || []) {
@@ -11643,14 +11852,39 @@ function getHumanoidMeleeAttackRect(enemy) {
   };
 }
 
-function applyHumanoidMeleeKnockback(run, enemy, direction) {
+function applyHumanoidMeleeKnockback(run, data, enemy, direction) {
   const player = run?.player;
   if (!player) {
     return;
   }
-  const knockbackX = Math.max(0, Number(enemy.knockbackX ?? enemy.meleeKnockbackX ?? 460));
+  const tileSize = getLevelTileSize(data);
+  const defaultSpeed = tileSize * MELEE_KNOCKBACK_SPEED_PER_TILE;
+  const distanceTiles = Math.max(
+    MELEE_KNOCKBACK_MIN_TILES,
+    Number(enemy.knockbackDistanceTiles ?? enemy.meleeKnockbackDistanceTiles ?? 0) || 0,
+  );
+  const minDistance = Math.max(tileSize * MELEE_KNOCKBACK_MIN_TILES, distanceTiles * tileSize);
+  const configuredDistance = Number(enemy.knockbackDistance ?? enemy.meleeKnockbackDistance);
+  const targetDistance = Math.max(
+    minDistance,
+    Number.isFinite(configuredDistance) ? configuredDistance : 0,
+  );
+  const configuredDuration = Number(enemy.knockbackDuration ?? enemy.meleeKnockbackDuration);
+  const duration = Math.max(
+    MELEE_KNOCKBACK_MIN_DURATION,
+    Number.isFinite(configuredDuration) ? configuredDuration : 0,
+  );
+  const knockbackX = Math.max(
+    0,
+    Number(enemy.knockbackX ?? enemy.meleeKnockbackX ?? defaultSpeed),
+    targetDistance / Math.max(0.001, duration / MELEE_KNOCKBACK_DURATION_PADDING),
+  );
   const knockbackY = Math.max(0, Number(enemy.knockbackY ?? enemy.meleeKnockbackY ?? 120));
   const pushDirection = Math.sign(direction) || Math.sign(player.x - enemy.x) || 1;
+  player.meleeKnockbackTimer = duration;
+  player.meleeKnockbackDirection = pushDirection;
+  player.meleeKnockbackSpeed = knockbackX;
+  player.meleeKnockbackRemaining = targetDistance;
   player.vx = pushDirection * Math.max(Math.abs(player.vx ?? 0), knockbackX);
   if (knockbackY > 0) {
     player.vy = Math.min(player.vy ?? 0, -knockbackY);
@@ -11674,15 +11908,23 @@ function updateHumanoidMeleeEnemy(run, data, enemy, dt, canSeePlayer, playerCent
 
   const attackRect = getHumanoidMeleeAttackRect(enemy);
   const canAttack = canSeePlayer && rectsOverlap(run.player, attackRect);
-  enemy.trigger = canAttack
-    ? clamp((enemy.trigger ?? 0) + dt * (enemy.triggerRate ?? 12), 0, 1)
-    : Math.max(0, (enemy.trigger ?? 0) - dt * 3);
-  if (canAttack && enemy.attackCooldown === 0) {
+  const contactAttackSeconds = Math.max(
+    0,
+    Number(enemy.contactAttackSeconds ?? enemy.meleeContactAttackSeconds ?? MELEE_CONTACT_ATTACK_SECONDS),
+  );
+  enemy.meleeContactTimer = canAttack
+    ? Math.min(contactAttackSeconds, (enemy.meleeContactTimer ?? 0) + dt)
+    : 0;
+  enemy.trigger = canAttack && contactAttackSeconds > 0
+    ? clamp((enemy.meleeContactTimer ?? 0) / contactAttackSeconds, 0, 1)
+    : 0;
+  if (canAttack && enemy.attackCooldown === 0 && (enemy.meleeContactTimer ?? 0) >= contactAttackSeconds) {
     const damaged = damagePlayer(run, enemy.damage ?? 14, direction, enemy.attackMessage || "Melee brute hit.");
     enemy.attackCooldown = enemy.fireCooldown ?? enemy.attackCooldownDuration ?? 1.05;
+    enemy.meleeContactTimer = 0;
     enemy.trigger = 0;
     if (damaged) {
-      applyHumanoidMeleeKnockback(run, enemy, direction);
+      applyHumanoidMeleeKnockback(run, data, enemy, direction);
       enemy.hitFlash = Math.max(enemy.hitFlash ?? 0, 0.16);
       spawnDirectedParticles(
         run,
@@ -11717,6 +11959,7 @@ function updateHumanoidEnemies(run, data, dt) {
     if (!isHumanoidVaultActivated(run, enemy)) {
       enemy.active = false;
       enemy.trigger = 0;
+      enemy.meleeContactTimer = 0;
       enemy.vx = 0;
       enemy.vy = 0;
       continue;
@@ -11741,6 +11984,12 @@ function updateHumanoidEnemies(run, data, dt) {
     }
 
     if (!enemy.active) {
+      if (isHumanoidMeleeEnemy(enemy)) {
+        enemy.trigger = 0;
+        enemy.meleeContactTimer = 0;
+        updateHumanoidGroundPhysics(enemy, data, dt, 0, run);
+        continue;
+      }
       const direction = getHumanoidPatrolDirection(enemy, data, run);
       updateHumanoidGroundPhysics(enemy, data, dt, direction, run);
       continue;
@@ -13720,6 +13969,7 @@ function resetPlayerForLevelTransition(run, data, entranceId) {
   player.attackAirHoldTimer = 0;
   player.attackHits = new Set();
   player.lightActive = false;
+  clearPlayerMeleeKnockback(player);
   player.dashTimer = 0;
   player.dashWindupTimer = 0;
   player.dashCooldownTimer = 0;
@@ -13728,7 +13978,7 @@ function resetPlayerForLevelTransition(run, data, entranceId) {
   player.dashVectorY = 0;
   player.dashDistanceScale = 1;
   player.dashStartedAirborne = false;
-  player.downDashActive = false;
+  clearDownDashState(player);
   player.verticalMomentum = 0;
   player.verticalMomentumTimer = 0;
   player.verticalMomentumStage = 0;
@@ -13746,6 +13996,9 @@ function resetPlayerForLevelTransition(run, data, entranceId) {
   player.wallGraceDirection = 0;
   player.wallGraceWallId = null;
   player.wallSliding = false;
+  player.wallSlideSlowTimer = 0;
+  player.wallSlideSlowDirection = 0;
+  player.wallSlideSlowWallKey = null;
   player.wallRunActive = false;
   player.wallRunTimer = 0;
   player.wallRunStartY = null;
@@ -17128,7 +17381,7 @@ export function updateGame(state, data, dt) {
       state.run.player.attackWindow = 0;
       state.run.player.dashTimer = 0;
       state.run.player.dashWindupTimer = 0;
-      state.run.player.downDashActive = false;
+      clearDownDashState(state.run.player);
       state.run.player.lightActive = false;
     }
   }

@@ -2850,8 +2850,10 @@ function renderSelectionFields(editor, dom) {
         { value: "false", label: "Always active" },
       ]);
       addNumber("Attack Range", "attackRange", entity.attackRange ?? getScaleConfig(editor.data).tileSize * 1.25, { min: 0 });
-      addNumber("Knockback X", "knockbackX", entity.knockbackX ?? 460, { min: 0 });
+      addNumber("Contact Sec", "contactAttackSeconds", entity.contactAttackSeconds ?? 1, { min: 0, step: 0.1 });
+      addNumber("Knockback X", "knockbackX", entity.knockbackX ?? getScaleConfig(editor.data).tileSize * 22.5, { min: 0 });
       addNumber("Knockback Y", "knockbackY", entity.knockbackY ?? 120, { min: 0 });
+      addNumber("Knockback Tiles", "knockbackDistanceTiles", entity.knockbackDistanceTiles ?? 2.25, { min: 2, step: 0.25 });
       addNumber("Collision X", "collisionOffsetX", entity.collisionOffsetX ?? 0);
       addNumber("Collision Y", "collisionOffsetY", entity.collisionOffsetY ?? 0);
       addNumber("Collision W", "collisionWidth", entity.collisionWidth ?? entity.width, { min: 12 });
@@ -4709,10 +4711,13 @@ function placeEnemyAt(editor, dom, point, options = {}) {
       fireRange: scale.tileSize * 8,
       activationRadius: scale.tileSize * 18,
       attackRange: scale.tileSize * 1.25,
-      knockbackX: 460,
+      contactAttackSeconds: 1,
+      knockbackX: scale.tileSize * 22.5,
       knockbackY: 120,
+      knockbackDistanceTiles: 2.25,
       fireCooldown: 1.05,
       triggerRate: 12,
+      idlePatrol: false,
       patrolSpeed: 50,
       speed: 50,
       physicsSolid: true,
