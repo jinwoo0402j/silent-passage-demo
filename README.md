@@ -7,6 +7,8 @@
 - Game: `index.html`
 - Level Editor: `editor.html`
 - Worldline Script Editor: `worldline-editor.html`
+- Worldline Script List: `worldlines.html`
+- 07A Rooftop Worldline: `worldline-07a-rooftop.html`
 - Level Design Handoff Page: `level-design.html`
 - Level design workflow: [levels/README.md](levels/README.md)
 - Level validation script: [scripts/validate-levels.mjs](scripts/validate-levels.mjs)
