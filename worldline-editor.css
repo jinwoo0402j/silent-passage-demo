@@ -44,17 +44,22 @@ textarea {
 }
 
 button,
-.file-button {
+.file-button,
+.action-link,
+.empty-action {
   min-height: 34px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: #222832;
   color: var(--text);
   cursor: pointer;
+  text-decoration: none;
 }
 
 button:hover,
-.file-button:hover {
+.file-button:hover,
+.action-link:hover,
+.empty-action:hover {
   border-color: var(--line-strong);
   background: #2a313d;
 }
@@ -69,6 +74,8 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 .file-button:focus-visible,
+.action-link:focus-visible,
+.empty-action:focus-visible,
 .node-card:focus-visible,
 .graph-viewport:focus-visible {
   outline: 2px solid var(--accent-2);
@@ -132,7 +139,8 @@ h3 {
 }
 
 .top-actions button,
-.file-button {
+.file-button,
+.action-link {
   padding: 0 11px;
   display: inline-flex;
   align-items: center;
@@ -434,6 +442,25 @@ textarea {
   gap: 8px;
 }
 
+.empty-state span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.empty-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.empty-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 74px;
+  padding: 0 10px;
+}
+
 .editor-panel,
 .reader-panel {
   overflow: visible;
@@ -649,7 +676,8 @@ textarea {
   }
 
   .top-actions button,
-  .file-button {
+  .file-button,
+  .action-link {
     flex: 1 1 calc(50% - 8px);
   }
 
