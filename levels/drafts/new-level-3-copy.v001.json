@@ -630,16 +630,6 @@
       "height": 64,
       "trigger": "vaultEscape",
       "color": "#ff7a66"
-    },
-    {
-      "id": "escape-barrier-1783018624082",
-      "label": "Escape Barrier",
-      "x": 4000,
-      "y": 5760,
-      "width": 1120,
-      "height": 64,
-      "trigger": "vaultEscape",
-      "color": "#ff7a66"
     }
   ],
   "cameraZones": [],
@@ -1266,63 +1256,63 @@
     },
     {
       "x": 1664,
-      "y": 4800,
+      "y": 4816,
       "width": 256,
       "height": 64,
       "color": "#54697b"
     },
     {
       "x": 1920,
-      "y": 4736,
+      "y": 4768,
       "width": 256,
       "height": 64,
       "color": "#54697b"
     },
     {
       "x": 2176,
-      "y": 4736,
+      "y": 4768,
       "width": 256,
       "height": 64,
       "color": "#54697b"
     },
     {
       "x": 2432,
-      "y": 4736,
+      "y": 4768,
       "width": 256,
       "height": 64,
       "color": "#54697b"
     },
     {
       "x": 2688,
-      "y": 4736,
+      "y": 4768,
       "width": 256,
       "height": 64,
       "color": "#54697b"
     },
     {
       "x": 2944,
-      "y": 4736,
+      "y": 4768,
       "width": 256,
       "height": 64,
       "color": "#54697b"
     },
     {
       "x": 3200,
-      "y": 4800,
+      "y": 4832,
       "width": 256,
       "height": 64,
       "color": "#54697b"
     },
     {
       "x": 3456,
-      "y": 4864,
+      "y": 4896,
       "width": 256,
       "height": 64,
       "color": "#54697b"
     },
     {
       "x": 3712,
-      "y": 4928,
+      "y": 4896,
       "width": 256,
       "height": 64,
       "color": "#54697b"
@@ -2543,7 +2533,7 @@
       "color": "#54697b"
     },
     {
-      "x": 7328,
+      "x": 7392,
       "y": 11008,
       "width": 64,
       "height": 256,
@@ -2658,43 +2648,43 @@
       "color": "#54697b"
     },
     {
-      "x": 5808,
-      "y": 3072,
+      "x": 5824,
+      "y": 3040,
       "width": 128,
       "height": 64,
       "color": "#54697b"
     },
     {
-      "x": 5808,
-      "y": 3520,
-      "width": 128,
-      "height": 64,
-      "color": "#54697b"
-    },
-    {
-      "x": 6432,
-      "y": 3072,
+      "x": 5824,
+      "y": 3488,
       "width": 128,
       "height": 64,
       "color": "#54697b"
     },
     {
       "x": 6432,
-      "y": 3520,
+      "y": 3040,
+      "width": 128,
+      "height": 64,
+      "color": "#54697b"
+    },
+    {
+      "x": 6432,
+      "y": 3488,
       "width": 128,
       "height": 64,
       "color": "#54697b"
     },
     {
       "x": 6464,
-      "y": 3136,
+      "y": 3104,
       "width": 64,
       "height": 384,
       "color": "#54697b"
     },
     {
-      "x": 5840,
-      "y": 3136,
+      "x": 5856,
+      "y": 3104,
       "width": 64,
       "height": 384,
       "color": "#54697b"
@@ -2722,28 +2712,28 @@
     },
     {
       "x": 7200,
-      "y": 3072,
+      "y": 3040,
       "width": 128,
       "height": 64,
       "color": "#54697b"
     },
     {
       "x": 7200,
-      "y": 3520,
+      "y": 3488,
       "width": 128,
       "height": 64,
       "color": "#54697b"
     },
     {
       "x": 7232,
-      "y": 3136,
+      "y": 3104,
       "width": 64,
       "height": 384,
       "color": "#54697b"
     },
     {
       "x": 7584,
-      "y": 3072,
+      "y": 3088,
       "width": 128,
       "height": 64,
       "color": "#54697b"
@@ -2883,7 +2873,7 @@
     },
     {
       "x": 7616,
-      "y": 3136,
+      "y": 3152,
       "width": 64,
       "height": 192,
       "color": "#54697b"
@@ -3346,14 +3336,7 @@
     },
     {
       "x": 6816,
-      "y": 4448,
-      "width": 256,
-      "height": 64,
-      "color": "#54697b"
-    },
-    {
-      "x": 7072,
-      "y": 4448,
+      "y": 4512,
       "width": 256,
       "height": 64,
       "color": "#54697b"
@@ -3564,7 +3547,7 @@
       "color": "#54697b"
     },
     {
-      "x": 7008,
+      "x": 7136,
       "y": 4992,
       "width": 256,
       "height": 192,
@@ -3674,7 +3657,7 @@
     },
     {
       "x": 4896,
-      "y": 10416,
+      "y": 10432,
       "width": 256,
       "height": 256,
       "color": "#54697b"
@@ -3688,7 +3671,7 @@
     },
     {
       "x": 4736,
-      "y": 9792,
+      "y": 9888,
       "width": 256,
       "height": 256,
       "color": "#54697b"
@@ -3702,13 +3685,13 @@
     },
     {
       "x": 4672,
-      "y": 9008,
+      "y": 9024,
       "width": 256,
       "height": 256,
       "color": "#54697b"
     },
     {
-      "x": 4176,
+      "x": 4160,
       "y": 8448,
       "width": 256,
       "height": 256,
@@ -3809,7 +3792,7 @@
       "color": "#54697b"
     },
     {
-      "x": 7904,
+      "x": 8096,
       "y": 12032,
       "width": 256,
       "height": 128,
@@ -3821,13 +3804,6 @@
       "y": 11008,
       "width": 512,
       "height": 32,
-      "color": "#54697b"
-    },
-    {
-      "x": 7392,
-      "y": 11008,
-      "width": 416,
-      "height": 64,
       "color": "#54697b"
     },
     {
@@ -3856,14 +3832,6 @@
       "y": 7616,
       "width": 64,
       "height": 256,
-      "color": "#54697b"
-    },
-    {
-      "kind": "oneWay",
-      "x": 5920,
-      "y": 8224,
-      "width": 160,
-      "height": 32,
       "color": "#54697b"
     },
     {
@@ -4014,8 +3982,8 @@
       "color": "#54697b"
     },
     {
-      "x": 3648,
-      "y": 5184,
+      "x": 3680,
+      "y": 5152,
       "width": 160,
       "height": 32,
       "color": "#54697b"
@@ -4028,8 +3996,8 @@
       "color": "#54697b"
     },
     {
-      "x": 3520,
-      "y": 5184,
+      "x": 3552,
+      "y": 5152,
       "width": 160,
       "height": 32,
       "color": "#54697b"
@@ -4270,13 +4238,6 @@
       "color": "#54697b"
     },
     {
-      "x": 4176,
-      "y": 8384,
-      "width": 32,
-      "height": 64,
-      "color": "#54697b"
-    },
-    {
       "kind": "oneWay",
       "x": 2144,
       "y": 7392,
@@ -4330,14 +4291,14 @@
       "color": "#54697b"
     },
     {
-      "x": 3456,
+      "x": 3520,
       "y": 8768,
       "width": 64,
       "height": 128,
       "color": "#54697b"
     },
     {
-      "x": 3456,
+      "x": 3520,
       "y": 9536,
       "width": 64,
       "height": 128,
@@ -4640,6 +4601,38 @@
       "y": 2304,
       "width": 256,
       "height": 192,
+      "color": "#54697b"
+    },
+    {
+      "kind": "slope",
+      "slopeDirection": "down-right",
+      "x": 5792,
+      "y": 8256,
+      "width": 352,
+      "height": 128,
+      "color": "#54697b"
+    },
+    {
+      "x": 7072,
+      "y": 4512,
+      "width": 256,
+      "height": 32,
+      "color": "#54697b"
+    },
+    {
+      "kind": "slope",
+      "slopeDirection": "up-right",
+      "x": 7072,
+      "y": 4448,
+      "width": 256,
+      "height": 64,
+      "color": "#54697b"
+    },
+    {
+      "x": 7328,
+      "y": 11008,
+      "width": 480,
+      "height": 64,
       "color": "#54697b"
     }
   ],
@@ -6170,7 +6163,7 @@
       "id": "melee-brute-1782995990464-copy-mr3hsjz6-1-0",
       "type": "humanoidEnemy",
       "label": "Melee Brute",
-      "x": 4272,
+      "x": 4768,
       "y": 11936,
       "width": 64,
       "height": 224,
@@ -6181,8 +6174,8 @@
       "rangedProjectile": false,
       "knockdownEnabled": true,
       "patrol": {
-        "left": 4144,
-        "right": 4464
+        "left": 4640,
+        "right": 4960
       },
       "visualKind": "meleeBrute",
       "spriteAssetKey": "meleeBruteEnemy",
@@ -6287,8 +6280,8 @@
       "id": "melee-brute-1783017074637",
       "type": "humanoidEnemy",
       "label": "Melee Brute",
-      "x": 7040,
-      "y": 4224,
+      "x": 6848,
+      "y": 4288,
       "width": 64,
       "height": 224,
       "maxHp": 180,
@@ -6298,8 +6291,8 @@
       "rangedProjectile": false,
       "knockdownEnabled": false,
       "patrol": {
-        "left": 6912,
-        "right": 7232
+        "left": 6720,
+        "right": 7040
       },
       "visualKind": "meleeBrute",
       "spriteAssetKey": "meleeBruteEnemy",
@@ -6357,6 +6350,51 @@
       "knockbackY": 120,
       "knockbackDistanceTiles": 2.25,
       "fireCooldown": 1.05,
+      "patrolSpeed": 50,
+      "speed": 50,
+      "physicsSolid": true,
+      "solid": true,
+      "braceTarget": true,
+      "collisionOffsetX": 0,
+      "collisionOffsetY": 0,
+      "collisionWidth": 64,
+      "collisionHeight": 160,
+      "backCatchPaddingX": 12.8,
+      "backCatchForgivenessY": 12.8,
+      "attackMessage": "Melee brute hit."
+    },
+    {
+      "id": "melee-brute-1783064814920",
+      "type": "humanoidEnemy",
+      "label": "Melee Brute",
+      "x": 7472,
+      "y": 4000,
+      "width": 64,
+      "height": 224,
+      "maxHp": 180,
+      "damage": 16,
+      "fireRange": 256,
+      "triggerRate": 12,
+      "rangedProjectile": false,
+      "knockdownEnabled": false,
+      "patrol": {
+        "left": 7344,
+        "right": 7664
+      },
+      "visualKind": "meleeBrute",
+      "spriteAssetKey": "meleeBruteEnemy",
+      "sourceFacing": -1,
+      "attackPattern": "melee",
+      "meleeEnemy": true,
+      "activateOnVault": true,
+      "activationRadius": 576,
+      "attackRange": 40,
+      "contactAttackSeconds": 1,
+      "knockbackX": 720,
+      "knockbackY": 120,
+      "knockbackDistanceTiles": 2.25,
+      "fireCooldown": 1.05,
+      "idlePatrol": false,
       "patrolSpeed": 50,
       "speed": 50,
       "physicsSolid": true,

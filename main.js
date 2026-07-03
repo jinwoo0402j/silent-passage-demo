@@ -1538,6 +1538,7 @@ function resetVaultEscapeDebugState(run, data) {
   run.playerBullets = [];
   run.damageNumbers = [];
   run.dodgeFx = [];
+  return fresh;
 }
 
 function movePlayerBesideDebugTarget(player, target, side = "left") {
@@ -1573,11 +1574,17 @@ function setupVaultEscapeDebug(currentDom, currentState, data) {
   currentState.resultSummary = null;
   currentState.liveEdit.active = false;
 
-  resetVaultEscapeDebugState(run, data);
-  run.humanoidEnemies = [];
-  run.hostileDrones = [];
-  run.threats = [];
-  run.faceOff = createLevelRuntimeState(data).faceOff;
+  const fresh = resetVaultEscapeDebugState(run, data);
+  if ((!Array.isArray(run.humanoidEnemies) || run.humanoidEnemies.length === 0) && fresh.humanoidEnemies?.length) {
+    run.humanoidEnemies = fresh.humanoidEnemies;
+  }
+  if ((!Array.isArray(run.hostileDrones) || run.hostileDrones.length === 0) && fresh.hostileDrones?.length) {
+    run.hostileDrones = fresh.hostileDrones;
+  }
+  if ((!Array.isArray(run.threats) || run.threats.length === 0) && fresh.threats?.length) {
+    run.threats = fresh.threats;
+  }
+  run.faceOff = fresh.faceOff;
 
   const door = run.vaultDoors?.[0];
   if (!door) {
