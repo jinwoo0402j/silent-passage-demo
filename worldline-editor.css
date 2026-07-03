@@ -25,8 +25,10 @@
 html,
 body {
   width: 100%;
+  height: 100%;
   min-height: 100%;
   margin: 0;
+  overflow: hidden;
 }
 
 body {
@@ -83,7 +85,8 @@ textarea:focus-visible,
 }
 
 .app-shell {
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -155,6 +158,7 @@ h3 {
   grid-template-columns: 286px minmax(420px, 1fr) 390px;
   gap: 12px;
   padding: 12px;
+  overflow: hidden;
 }
 
 .left-panel,
@@ -193,6 +197,51 @@ h3 {
 
 .metrics {
   margin-top: 10px;
+}
+
+.node-navigator {
+  display: grid;
+  gap: 7px;
+  max-height: 180px;
+  margin-top: 12px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.node-nav-item {
+  width: 100%;
+  height: auto;
+  min-height: 42px;
+  display: grid;
+  gap: 3px;
+  border-left: 4px solid var(--node-color);
+  padding: 7px 9px;
+  text-align: left;
+}
+
+.node-nav-item.is-active {
+  border-color: var(--accent-2);
+  border-left-color: var(--node-color);
+  background: #303543;
+  box-shadow: inset 0 0 0 1px rgba(249, 199, 79, 0.28);
+}
+
+.node-nav-id {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.node-nav-meta,
+.node-nav-empty {
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.node-nav-empty {
+  padding: 6px 0;
 }
 
 .pill,
@@ -362,6 +411,28 @@ textarea {
 
 .node-card.is-selected {
   box-shadow: 0 0 0 2px rgba(249, 199, 79, 0.72), 0 16px 34px rgba(0, 0, 0, 0.36);
+}
+
+.node-card.is-highlighted {
+  animation: node-flash 1.6s ease-out;
+}
+
+@keyframes node-flash {
+  0% {
+    box-shadow:
+      0 0 0 2px rgba(249, 199, 79, 0.96),
+      0 0 0 14px rgba(249, 199, 79, 0.36),
+      0 18px 40px rgba(0, 0, 0, 0.42);
+  }
+  70% {
+    box-shadow:
+      0 0 0 2px rgba(249, 199, 79, 0.82),
+      0 0 0 24px rgba(249, 199, 79, 0),
+      0 18px 40px rgba(0, 0, 0, 0.42);
+  }
+  100% {
+    box-shadow: 0 0 0 2px rgba(249, 199, 79, 0.72), 0 16px 34px rgba(0, 0, 0, 0.36);
+  }
 }
 
 .node-card.is-start::after {
@@ -636,6 +707,17 @@ textarea {
 }
 
 @media (max-width: 820px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .app-shell {
+    height: 100vh;
+    min-height: 0;
+  }
+
   .topbar {
     align-items: stretch;
     flex-direction: column;
@@ -648,21 +730,36 @@ textarea {
   .workspace {
     display: flex;
     flex-direction: column;
-    min-height: auto;
+    min-height: 0;
+    overflow-y: auto;
   }
 
   .left-panel,
   .right-panel {
+    flex: 0 0 auto;
     display: flex;
     overflow: visible;
   }
 
+  .left-panel {
+    order: 2;
+  }
+
   .graph-section {
-    min-height: 520px;
+    order: 1;
+    flex: 0 0 clamp(360px, 55vh, 520px);
+    min-height: 360px;
   }
 
   .right-panel {
+    order: 3;
     display: flex;
+  }
+
+  .editor-panel,
+  .reader-panel {
+    max-height: 72vh;
+    overflow-y: auto;
   }
 
   .field-grid {

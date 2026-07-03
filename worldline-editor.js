@@ -23,6 +23,7 @@
   const state = {
     doc: { startId: null, nodes: [] },
     selectedId: null,
+    highlightId: null,
     graph: { panX: 80, panY: 60, scale: 1 },
     validationResults: [],
     tagColors: new Map(),
@@ -39,6 +40,7 @@
     exportTextButton: document.getElementById("exportTextButton"),
     refreshTextButton: document.getElementById("refreshTextButton"),
     startNodeSelect: document.getElementById("startNodeSelect"),
+    nodeNavigator: document.getElementById("nodeNavigator"),
     nodeCountLabel: document.getElementById("nodeCountLabel"),
     zoomLabel: document.getElementById("zoomLabel"),
     selectionLabel: document.getElementById("selectionLabel"),
@@ -47,6 +49,7 @@
     validationList: document.getElementById("validationList"),
     legendList: document.getElementById("legendList"),
     textExportArea: document.getElementById("textExportArea"),
+    graphSection: document.querySelector(".graph-section"),
     graphViewport: document.getElementById("graphViewport"),
     graphWorld: document.getElementById("graphWorld"),
     edgeLayer: document.getElementById("edgeLayer"),
@@ -58,6 +61,8 @@
     editorPanel: document.getElementById("editorPanel"),
     readerPanel: document.getElementById("readerPanel")
   };
+
+  let highlightTimer = null;
 
   function createReaderState() {
     return {
@@ -212,6 +217,43 @@
       els.startNodeSelect.append(optionElement(node.id, node.id));
     });
     els.startNodeSelect.value = current === null ? NULL_VALUE : current;
+    renderNodeNavigator();
+  }
+
+  function renderNodeNavigator() {
+    els.nodeNavigator.replaceChildren();
+    if (!state.doc.nodes.length) {
+      const empty = document.createElement("div");
+      empty.className = "node-nav-empty";
+      empty.textContent = "노드 없음";
+      els.nodeNavigator.append(empty);
+      return;
+    }
+
+    state.doc.nodes.forEach((node) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "node-nav-item";
+      button.dataset.nodeId = node.id;
+      button.style.setProperty("--node-color", colorForNode(node));
+      button.classList.toggle("is-active", node.id === state.selectedId);
+      button.setAttribute("aria-pressed", node.id === state.selectedId ? "true" : "false");
+
+      const id = document.createElement("span");
+      id.className = "node-nav-id";
+      id.textContent = node.id;
+      button.append(id);
+
+      const meta = document.createElement("span");
+      meta.className = "node-nav-meta";
+      meta.textContent = [
+        node.id === state.doc.startId ? "START" : "NODE",
+        node.worldline_tags.join(", ") || "태그 없음"
+      ].join(" · ");
+      button.append(meta);
+
+      els.nodeNavigator.append(button);
+    });
   }
 
   function optionElement(value, label) {
@@ -243,6 +285,7 @@
       card.style.setProperty("--node-color", colorForNode(node));
       card.style.transform = `translate(${node.x}px, ${node.y}px)`;
       card.classList.toggle("is-selected", node.id === state.selectedId);
+      card.classList.toggle("is-highlighted", node.id === state.highlightId);
       card.classList.toggle("is-start", node.id === state.doc.startId);
 
       const inner = document.createElement("div");
@@ -879,7 +922,7 @@
     state.reader.currentId = choice.target;
     addNodeTagsToReader(nodeById(choice.target));
     renderReader();
-    focusNode(choice.target, false);
+    focusNode(choice.target, false, false);
   }
 
   function continueReader() {
@@ -891,7 +934,7 @@
     state.reader.currentId = current.continuation;
     addNodeTagsToReader(nodeById(current.continuation));
     renderReader();
-    focusNode(current.continuation, false);
+    focusNode(current.continuation, false, false);
   }
 
   function undoReader() {
@@ -902,11 +945,11 @@
     restoreReader(snapshot);
     renderReader();
     if (state.reader.currentId) {
-      focusNode(state.reader.currentId, false);
+      focusNode(state.reader.currentId, false, false);
     }
   }
 
-  function focusNode(id, select = true) {
+  function focusNode(id, select = true, revealGraph = true) {
     const node = nodeById(id);
     if (!node) {
       return;
@@ -914,10 +957,29 @@
     if (select) {
       state.selectedId = id;
     }
+    flashNode(id);
+    state.graph.scale = clamp(state.graph.scale, 0.55, 1.15);
     const rect = els.graphViewport.getBoundingClientRect();
     state.graph.panX = rect.width / 2 - (node.x + CARD_WIDTH / 2) * state.graph.scale;
     state.graph.panY = rect.height / 2 - (node.y + CARD_HEIGHT / 2) * state.graph.scale;
     renderAll({ editor: select });
+    if (revealGraph) {
+      els.graphSection.scrollIntoView({ block: "start", behavior: "auto" });
+    }
+  }
+
+  function flashNode(id) {
+    state.highlightId = id;
+    if (highlightTimer) {
+      window.clearTimeout(highlightTimer);
+    }
+    highlightTimer = window.setTimeout(() => {
+      if (state.highlightId === id) {
+        state.highlightId = null;
+        renderGraph();
+        renderDocControls();
+      }
+    }, 1600);
   }
 
   function fitView() {
@@ -1059,9 +1121,14 @@
       }
     });
     els.startNodeSelect.addEventListener("change", () => {
-      state.doc.startId = els.startNodeSelect.value === NULL_VALUE ? null : els.startNodeSelect.value;
+      const nextStartId = els.startNodeSelect.value === NULL_VALUE ? null : els.startNodeSelect.value;
+      state.doc.startId = nextStartId;
       resetReader(false);
-      renderAll();
+      if (nextStartId) {
+        focusNode(nextStartId);
+      } else {
+        renderAll();
+      }
     });
     els.zoomOutButton.addEventListener("click", () => zoomAt(0.85, midpoint().x, midpoint().y));
     els.zoomResetButton.addEventListener("click", () => {
@@ -1072,6 +1139,7 @@
     els.zoomInButton.addEventListener("click", () => zoomAt(1.18, midpoint().x, midpoint().y));
     els.graphViewport.addEventListener("wheel", onWheel, { passive: false });
     els.graphViewport.addEventListener("pointerdown", onGraphPointerDown);
+    els.nodeNavigator.addEventListener("click", onNodeNavigatorClick);
     els.editorPanel.addEventListener("input", onEditorInput);
     els.editorPanel.addEventListener("change", onEditorChange);
     els.editorPanel.addEventListener("click", onEditorClick);
@@ -1081,6 +1149,14 @@
   function midpoint() {
     const rect = els.graphViewport.getBoundingClientRect();
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  }
+
+  function onNodeNavigatorClick(event) {
+    const item = event.target.closest("[data-node-id]");
+    if (!item) {
+      return;
+    }
+    focusNode(item.dataset.nodeId);
   }
 
   function onWheel(event) {
