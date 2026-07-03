@@ -1,4 +1,4 @@
-import { GAME_DATA as STATIC_GAME_DATA } from "./level-data.js?v=20260619-shelter-voice-v9";
+import { GAME_DATA as STATIC_GAME_DATA } from "./level-data.js?v=20260702-melee-brute-v1";
 import {
   clearLevelOverride,
   createBaseLevelData,
@@ -57,6 +57,7 @@ const TOOL_IDS = {
   ESCAPE_BARRIER: "escapeBarrier",
   CAMERA_ZONE: "cameraZone",
   ENEMY: "enemy",
+  MELEE_BRUTE: "meleeBrute",
   ARTILLERY_ENEMY: "artilleryEnemy",
   DRONE: "drone",
   FLYING_ENEMY: "flyingEnemy",
@@ -91,6 +92,7 @@ const TOOL_SHORTCUTS = {
   Numpad8: TOOL_IDS.GATE,
   KeyC: TOOL_IDS.CRATE,
   KeyH: TOOL_IDS.ENEMY,
+  KeyM: TOOL_IDS.MELEE_BRUTE,
   KeyJ: TOOL_IDS.ARTILLERY_ENEMY,
   KeyO: TOOL_IDS.DRONE,
   KeyF: TOOL_IDS.FLYING_ENEMY,
@@ -117,6 +119,7 @@ const TOOL_SHORTCUT_LABELS = {
   [TOOL_IDS.GATE]: "8",
   [TOOL_IDS.CRATE]: "C",
   [TOOL_IDS.ENEMY]: "H",
+  [TOOL_IDS.MELEE_BRUTE]: "M",
   [TOOL_IDS.ARTILLERY_ENEMY]: "J",
   [TOOL_IDS.DRONE]: "O",
   [TOOL_IDS.FLYING_ENEMY]: "F",
@@ -153,6 +156,7 @@ TOOL_HINTS[TOOL_IDS.ESCAPE_EXIT] = "Click to place the timed escape exit";
 TOOL_HINTS[TOOL_IDS.ESCAPE_BARRIER] = "Drag to place a wall that appears during vault escape";
 TOOL_HINTS[TOOL_IDS.CAMERA_ZONE] = "Drag to place a camera zoom zone";
 TOOL_HINTS[TOOL_IDS.ENEMY] = "Click to place a humanoid enemy";
+TOOL_HINTS[TOOL_IDS.MELEE_BRUTE] = "Click to place a 2x7 melee brute with a 2x5 upper collision body";
 TOOL_HINTS[TOOL_IDS.ARTILLERY_ENEMY] = "Click to place an arcing humanoid enemy";
 TOOL_HINTS[TOOL_IDS.DRONE] = "Click to place a hostile drone";
 TOOL_HINTS[TOOL_IDS.FLYING_ENEMY] = "Click to place a ranged flying enemy";
@@ -1703,6 +1707,34 @@ function getEnemyRect(enemy) {
   return enemy;
 }
 
+function isMeleeBruteEnemyDefinition(enemy) {
+  return Boolean(
+    enemy &&
+    (
+      enemy.attackPattern === "melee" ||
+      enemy.meleeEnemy === true ||
+      enemy.visualKind === "meleeBrute" ||
+      enemy.enemyKind === "meleeBrute"
+    )
+  );
+}
+
+function getEnemyCollisionRect(enemy) {
+  if (!isMeleeBruteEnemyDefinition(enemy) || enemy.physicsSolid !== true) {
+    return null;
+  }
+  const offsetX = Number.isFinite(enemy.collisionOffsetX) ? enemy.collisionOffsetX : 0;
+  const offsetY = Number.isFinite(enemy.collisionOffsetY) ? enemy.collisionOffsetY : 0;
+  const width = Math.max(12, Number.isFinite(enemy.collisionWidth) ? enemy.collisionWidth : enemy.width);
+  const height = Math.max(12, Number.isFinite(enemy.collisionHeight) ? enemy.collisionHeight : enemy.height);
+  return {
+    x: enemy.x + offsetX,
+    y: enemy.y + offsetY,
+    width,
+    height,
+  };
+}
+
 function getDroneRect(drone) {
   return drone;
 }
@@ -2808,8 +2840,23 @@ function renderSelectionFields(editor, dom) {
     addNumber("Fire Range", "fireRange", entity.fireRange ?? 760, { min: 0 });
     addSelect("Attack", "attackPattern", entity.attackPattern || (entity.projectileArc ? "arc" : "rifle"), [
       { value: "rifle", label: "Rifle" },
+      { value: "melee", label: "Melee" },
       { value: "arc", label: "Arc" },
     ]);
+    if (isMeleeBruteEnemyDefinition(entity)) {
+      addText("Sprite Asset", "spriteAssetKey", entity.spriteAssetKey || "meleeBruteEnemy");
+      addSelect("Activate", "activateOnVault", entity.activateOnVault === false ? "false" : "true", [
+        { value: "true", label: "Supply Vault" },
+        { value: "false", label: "Always active" },
+      ]);
+      addNumber("Attack Range", "attackRange", entity.attackRange ?? getScaleConfig(editor.data).tileSize * 1.25, { min: 0 });
+      addNumber("Knockback X", "knockbackX", entity.knockbackX ?? 460, { min: 0 });
+      addNumber("Knockback Y", "knockbackY", entity.knockbackY ?? 120, { min: 0 });
+      addNumber("Collision X", "collisionOffsetX", entity.collisionOffsetX ?? 0);
+      addNumber("Collision Y", "collisionOffsetY", entity.collisionOffsetY ?? 0);
+      addNumber("Collision W", "collisionWidth", entity.collisionWidth ?? entity.width, { min: 12 });
+      addNumber("Collision H", "collisionHeight", entity.collisionHeight ?? getScaleConfig(editor.data).tileSize * 5, { min: 12 });
+    }
     if (entity.attackPattern === "arc" || entity.projectileArc) {
       addNumber("Arc Gravity", "projectileGravity", entity.projectileGravity ?? 1692, { min: 1 });
       addNumber("Flight Time", "projectileFlightTime", entity.projectileFlightTime ?? 1.05, { min: 0.2, step: 0.05 });
@@ -3738,6 +3785,7 @@ function applySelectionField(editor, dom, field, value) {
     || field === "id"
     || field === "label"
     || field === "visualKind"
+    || field === "spriteAssetKey"
     || field === "lootTable"
     || field === "attackPattern"
     || field === "breakRule"
@@ -3794,8 +3842,21 @@ function applySelectionField(editor, dom, field, value) {
       entity.slopeDirection = value === "up-right" ? "up-right" : "down-right";
       entity.kind = "slope";
     } else if (field === "attackPattern") {
-      entity.attackPattern = value === "arc" ? "arc" : "rifle";
+      entity.attackPattern = value === "arc" ? "arc" : value === "melee" ? "melee" : "rifle";
       entity.projectileArc = entity.attackPattern === "arc";
+      entity.meleeEnemy = entity.attackPattern === "melee";
+      if (entity.attackPattern === "melee") {
+        entity.rangedProjectile = false;
+        entity.visualKind = entity.visualKind || "meleeBrute";
+        entity.spriteAssetKey = entity.spriteAssetKey || "meleeBruteEnemy";
+        entity.physicsSolid = entity.physicsSolid !== false;
+        entity.knockdownEnabled = false;
+      } else {
+        if (entity.visualKind === "meleeBrute") {
+          entity.visualKind = "humanoid";
+        }
+        entity.rangedProjectile = entity.rangedProjectile !== false;
+      }
     } else {
       const previousId = entity.id;
       entity[field] = value;
@@ -3848,13 +3909,13 @@ function applySelectionField(editor, dom, field, value) {
     return;
   }
 
-  if (field === "enabled") {
+  if (field === "enabled" || field === "activateOnVault") {
     const nextValue = value !== "false";
-    if (entity.enabled === nextValue) {
+    if (entity[field] === nextValue) {
       return;
     }
     pushUndo(editor);
-    entity.enabled = nextValue;
+    entity[field] = nextValue;
     renderSelectionFields(editor, dom);
     markDirty(editor, dom);
     queueRender(editor, dom);
@@ -4599,8 +4660,10 @@ function placeRouteExitAt(editor, dom, point) {
 
 function placeEnemyAt(editor, dom, point, options = {}) {
   pushUndo(editor);
-  const width = 58;
-  const height = 104;
+  const scale = getScaleConfig(editor.data);
+  const isMeleeBrute = options.enemyKind === "meleeBrute";
+  const width = isMeleeBrute ? scale.tileSize * 2 : 58;
+  const height = isMeleeBrute ? scale.tileSize * 7 : 104;
   const snapped = snapPoint({
     x: point.x - width / 2,
     y: point.y - height,
@@ -4629,7 +4692,50 @@ function placeEnemyAt(editor, dom, point, options = {}) {
       right: snapped.x + 220,
     },
   };
-  if (options.attackPattern === "arc") {
+  if (isMeleeBrute) {
+    Object.assign(enemy, {
+      id: `melee-brute-${Date.now()}`,
+      label: "Melee Brute",
+      visualKind: "meleeBrute",
+      spriteAssetKey: "meleeBruteEnemy",
+      sourceFacing: -1,
+      attackPattern: "melee",
+      meleeEnemy: true,
+      activateOnVault: true,
+      rangedProjectile: false,
+      knockdownEnabled: false,
+      maxHp: 180,
+      damage: 16,
+      fireRange: scale.tileSize * 8,
+      activationRadius: scale.tileSize * 18,
+      attackRange: scale.tileSize * 1.25,
+      knockbackX: 460,
+      knockbackY: 120,
+      fireCooldown: 1.05,
+      triggerRate: 12,
+      patrolSpeed: 50,
+      speed: 50,
+      physicsSolid: true,
+      solid: true,
+      braceTarget: true,
+      collisionOffsetX: 0,
+      collisionOffsetY: 0,
+      collisionWidth: width,
+      collisionHeight: scale.tileSize * 5,
+      backCatchPaddingX: scale.tileSize * 0.4,
+      backCatchForgivenessY: scale.tileSize * 0.4,
+      attackMessage: "Melee brute hit.",
+      patrol: {
+        left: snapped.x - scale.tileSize * 4,
+        right: snapped.x + scale.tileSize * 6,
+      },
+    });
+    delete enemy.projectileDamage;
+    delete enemy.projectileSpeed;
+    delete enemy.projectileRadius;
+    delete enemy.projectileLife;
+    delete enemy.projectileColor;
+  } else if (options.attackPattern === "arc") {
     enemy.id = `arc-enemy-${Date.now()}`;
     enemy.label = "Arc gunman";
     enemy.attackPattern = "arc";
@@ -5067,6 +5173,12 @@ function handlePointerDown(editor, dom, event) {
 
   if (editor.tool === TOOL_IDS.ENEMY) {
     placeEnemyAt(editor, dom, world);
+    queueRender(editor, dom);
+    return;
+  }
+
+  if (editor.tool === TOOL_IDS.MELEE_BRUTE) {
+    placeEnemyAt(editor, dom, world, { enemyKind: "meleeBrute" });
     queueRender(editor, dom);
     return;
   }
@@ -5857,6 +5969,27 @@ function snapEntireLevelToScale(editor, dom) {
     maxHp: Math.max(1, Math.round(Number(crate.maxHp ?? crate.hp ?? 48))),
     prompt: crate.prompt || "F: Open cache",
   }));
+
+  editor.data.humanoidEnemies = (editor.data.humanoidEnemies || []).map((enemy) => {
+    const next = {
+      ...enemy,
+      x: snapValue(enemy.x, step),
+      y: snapValue(enemy.y, step),
+      width: Math.max(step, snapValue(enemy.width, step)),
+      height: Math.max(step, snapValue(enemy.height, step)),
+      patrol: enemy.patrol ? {
+        left: snapValue(enemy.patrol.left, step),
+        right: snapValue(enemy.patrol.right, step),
+      } : enemy.patrol,
+    };
+    if (isMeleeBruteEnemyDefinition(next)) {
+      next.collisionOffsetX = snapValue(next.collisionOffsetX ?? 0, step);
+      next.collisionOffsetY = snapValue(next.collisionOffsetY ?? 0, step);
+      next.collisionWidth = Math.max(step, snapValue(next.collisionWidth ?? next.width, step));
+      next.collisionHeight = Math.max(step, snapValue(next.collisionHeight ?? tile * 5, step));
+    }
+    return next;
+  });
 
   editor.snap = step;
   syncWorldInputs(editor, dom);
@@ -6706,10 +6839,66 @@ function drawPatrolRange(ctx, editor, entity, y, color) {
   ctx.restore();
 }
 
+function drawMeleeBruteEditorEnemy(ctx, editor, enemy, selected) {
+  const assetKey = enemy.spriteAssetKey || enemy.artAssetKey || "meleeBruteEnemy";
+  const image = getImageAsset(enemy.spriteSrc || editor.data.art?.[assetKey]?.src);
+  const collisionRect = getEnemyCollisionRect(enemy);
+  const cx = enemy.x + enemy.width * 0.5;
+  const footY = enemy.y + enemy.height;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,0.24)";
+  ctx.beginPath();
+  ctx.ellipse(cx, footY - 3 / editor.view.zoom, enemy.width * 0.58, 9 / editor.view.zoom, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (image && image.complete && image.naturalWidth) {
+    const facing = Math.sign(enemy.facing || -1) || -1;
+    const sourceFacing = Math.sign(enemy.sourceFacing ?? -1) || -1;
+    const smoothing = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.save();
+    ctx.translate(cx, footY);
+    ctx.scale(facing === sourceFacing ? 1 : -1, 1);
+    ctx.drawImage(image, -enemy.width * 0.5, -enemy.height, enemy.width, enemy.height);
+    ctx.restore();
+    ctx.imageSmoothingEnabled = smoothing;
+  } else {
+    ctx.fillStyle = "rgba(246, 211, 111, 0.36)";
+    ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+    ctx.strokeStyle = "rgba(246, 211, 111, 0.82)";
+    ctx.lineWidth = 2 / editor.view.zoom;
+    ctx.strokeRect(enemy.x, enemy.y, enemy.width, enemy.height);
+  }
+
+  ctx.strokeStyle = selected ? COLORS.accent : "rgba(246, 211, 111, 0.86)";
+  ctx.lineWidth = (selected ? 3 : 2) / editor.view.zoom;
+  ctx.strokeRect(enemy.x, enemy.y, enemy.width, enemy.height);
+  if (collisionRect) {
+    ctx.fillStyle = "rgba(147, 234, 255, 0.1)";
+    ctx.fillRect(collisionRect.x, collisionRect.y, collisionRect.width, collisionRect.height);
+    ctx.strokeStyle = "rgba(147, 234, 255, 0.92)";
+    ctx.setLineDash([8 / editor.view.zoom, 6 / editor.view.zoom]);
+    ctx.strokeRect(collisionRect.x, collisionRect.y, collisionRect.width, collisionRect.height);
+    ctx.setLineDash([]);
+  }
+
+  ctx.fillStyle = COLORS.enemy;
+  ctx.font = `${15 / editor.view.zoom}px Segoe UI`;
+  ctx.textAlign = "center";
+  ctx.fillText(enemy.label || enemy.id || "Melee Brute", enemy.x + enemy.width / 2, enemy.y - 10 / editor.view.zoom);
+  ctx.textAlign = "left";
+  ctx.restore();
+}
+
 function drawHumanoidEnemies(ctx, editor) {
   (editor.data.humanoidEnemies || []).forEach((enemy, index) => {
     const selected = isSelectionItemSelected(editor.selected, { kind: "enemy", index });
     drawPatrolRange(ctx, editor, enemy, enemy.y + enemy.height + 12 / editor.view.zoom, "rgba(255, 125, 147, 0.48)");
+    if (isMeleeBruteEnemyDefinition(enemy)) {
+      drawMeleeBruteEditorEnemy(ctx, editor, enemy, selected);
+      return;
+    }
     ctx.fillStyle = COLORS.enemyFill;
     ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
     ctx.strokeStyle = selected ? COLORS.accent : COLORS.enemy;

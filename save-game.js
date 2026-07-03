@@ -1,4 +1,4 @@
-import { SCENES, createRunState, saveMetaState } from "./state.js?v=20260701-vault-echo-v3";
+import { SCENES, createRunState, saveMetaState } from "./state.js?v=20260702-down-dash-sprint-v3";
 import { getRunStartLevelId, loadRuntimeLevelData } from "./level-store.js?v=20260622-npc-v1";
 
 const SAVE_SLOT_KEY = "rulebound-local-profile-v1";
@@ -239,6 +239,10 @@ function clearTransientRunState(run) {
     run.player.dashVectorY = 0;
     run.player.dashDistanceScale = 1;
     run.player.dashStartedAirborne = false;
+    run.player.downDashActive = false;
+    run.player.slideExitPending = false;
+    run.player.slideExitDirection = 0;
+    run.player.slideExitSpeed = 0;
     run.player.airDashHoverTimer = 0;
     run.player.airDashDirectionGraceTimer = 0;
     run.player.airDashDirectionPending = false;

@@ -105,6 +105,9 @@ export const GAME_DATA = {
     "faceOffFingerGun": {
       "src": "./assets/ui/faceoff-finger-gun.png?v=20260426-1"
     },
+    "meleeBruteEnemy": {
+      "src": "./assets/enemies/melee-brute.png?v=20260702-melee-brute-v1"
+    },
     "playerSide": {
       "src": "./assets/characters/type-07a-player-side-sd.png?v=20260424-2"
     },
@@ -801,7 +804,7 @@ export const GAME_DATA = {
     "lightDrainPerSecond": 0,
     "movement": {
       "runSpeed": 300,
-      "sprintSpeed": 360,
+      "sprintSpeed": 520,
       "sprintBuildMs": 640,
       "sprintDecayMs": 360,
       "sprintJumpCarryMs": 540,
@@ -809,8 +812,6 @@ export const GAME_DATA = {
       "verticalMomentumDecayMs": 1150,
       "verticalMomentumComboMs": 980,
       "verticalMomentumSpeedBoost": 0.22,
-      "verticalMomentumStageSeconds": 2,
-      "verticalMomentumStageSpeedBoost": 0.05,
       "verticalMomentumSpeedBuild": 0.24,
       "verticalMomentumJumpBoost": 0.12,
       "verticalMomentumWallBoost": 0.18,
@@ -845,14 +846,6 @@ export const GAME_DATA = {
       "hoverStartMaxFallSpeed": 220,
       "hoverStartMinVy": -60,
       "hoverAirControlMultiplier": 0.9,
-      "groundAccelerationSeconds": 0.6,
-      "groundDecelerationSeconds": 0.4,
-      "groundTurnSeconds": 0.4,
-      "groundReleaseFriction": 620,
-      "groundOverspeedDrag": 860,
-      "airAddForceMultiplier": 0.46,
-      "airReleaseFrictionMultiplier": 0.16,
-      "airOverspeedDragMultiplier": 0.42,
       "groundAccel": 2400,
       "groundDecel": 3200,
       "stopInertiaInitialDecelMultiplier": 0.26,
