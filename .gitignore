@@ -5,3 +5,6 @@ tmp/
 test-results/
 .codex-screens/
 .vercel
+.claude/
+.agents/
+node_modules/

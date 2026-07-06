@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>윤회 : 무명 - 생존 루프 프로토타입</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" as="image" href="./assets/backgrounds/title-flooded-city-dawn.png">
+  <link rel="preload" as="image" href="./assets/backgrounds/shelter_bg.png">
+  <link rel="preload" as="image" href="./assets/cg/shelter-home-charm-01.png">
+  <link rel="stylesheet" href="./yoonhoe-prototype.css">
+</head>
+<body>
+  <main class="app-shell" id="prototypeRoot">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">RINNE MUMYOUNG</p>
+        <h1>윤회 : 무명</h1>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="restartButton">처음부터</button>
+      </div>
+    </header>
+
+    <section class="layout">
+      <aside class="status-panel" aria-label="상태">
+        <section class="panel">
+          <div class="phase-row">
+            <span id="phaseLabel">DAY START</span>
+            <strong id="dayLabel">DAY 01</strong>
+          </div>
+          <div class="meter-stack" id="worldMeters"></div>
+        </section>
+
+        <section class="panel">
+          <h2>자원</h2>
+          <div class="stat-grid" id="resourceGrid"></div>
+        </section>
+
+        <section class="panel">
+          <h2>히로인</h2>
+          <div class="stat-grid" id="heroineGrid"></div>
+          <div class="tag-list" id="statusTags"></div>
+        </section>
+      </aside>
+
+      <section class="stage-panel" aria-label="플레이">
+        <div class="scene-frame">
+          <img id="sceneImage" alt="" draggable="false">
+          <div class="scene-shade"></div>
+          <div class="scene-caption" id="sceneCaption"></div>
+        </div>
+
+        <section class="script-panel">
+          <div>
+            <p class="eyebrow" id="nodeLabel">SHELTER</p>
+            <h2 id="sceneTitle">쉘터</h2>
+          </div>
+          <div class="line-list" id="lineList" aria-live="polite"></div>
+          <div class="choice-list" id="choiceList"></div>
+        </section>
+      </section>
+
+      <aside class="mission-panel" aria-label="진행">
+        <section class="panel">
+          <h2>입장 코드</h2>
+          <div class="code-list" id="codeList"></div>
+        </section>
+
+        <section class="panel">
+          <h2>지부</h2>
+          <div class="branch-list" id="branchList"></div>
+        </section>
+
+        <section class="panel">
+          <h2>기억</h2>
+          <div class="memory-list" id="memoryList"></div>
+        </section>
+
+        <section class="panel">
+          <h2>기록</h2>
+          <div class="log-list" id="logList"></div>
+        </section>
+      </aside>
+    </section>
+  </main>
+
+  <script src="./yoonhoe-prototype.js"></script>
+</body>
+</html>

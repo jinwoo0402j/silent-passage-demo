@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>스토리 프로토타입 러너</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./story-prototype.css?v=20260704a">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <p class="eyebrow">Story Prototype Runner</p>
+        <h1>스토리 프로토타입 러너</h1>
+      </div>
+      <div class="top-actions" aria-label="문서 작업">
+        <button type="button" id="backButton">이전</button>
+        <button type="button" id="restartButton">처음부터</button>
+        <a class="action-link" id="editorLink" href="./worldline-editor.html">에디터</a>
+        <label class="file-button" for="importFileInput">JSON Import</label>
+        <input id="importFileInput" class="visually-hidden" type="file" accept="application/json,.json">
+      </div>
+    </header>
+
+    <main class="prototype-layout">
+      <section class="player-panel" aria-label="스토리 플레이">
+        <div class="scene-frame">
+          <img id="sceneImage" alt="" draggable="false">
+          <div class="scene-fallback" id="sceneFallback">
+            <span id="sceneFallbackTag">WORLDLINE</span>
+          </div>
+          <div class="scene-overlay">
+            <span id="currentNodeLabel">노드 없음</span>
+            <span id="stepLabel">0 steps</span>
+          </div>
+        </div>
+
+        <div class="script-panel">
+          <div class="node-title-row">
+            <div>
+              <p class="eyebrow">Current Scene</p>
+              <h2 id="sceneTitle">노드 없음</h2>
+            </div>
+            <div class="tag-row" id="currentTagRow"></div>
+          </div>
+          <div class="line-list" id="lineList" aria-live="polite"></div>
+          <div class="choice-list" id="choiceList"></div>
+        </div>
+      </section>
+
+      <aside class="tracker-panel" aria-label="실시간 트래킹">
+        <section class="panel">
+          <div class="panel-title-row">
+            <h2>상태</h2>
+            <span class="pill" id="statusPill">대기</span>
+          </div>
+          <div class="metric-grid">
+            <div>
+              <strong id="visitedCount">0</strong>
+              <span>visited</span>
+            </div>
+            <div>
+              <strong id="flagCount">0</strong>
+              <span>flags</span>
+            </div>
+            <div>
+              <strong id="tagCount">0</strong>
+              <span>tags</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>플래그</h2>
+          <div class="chip-list" id="flagList"></div>
+        </section>
+
+        <section class="panel">
+          <h2>세계선 태그</h2>
+          <div class="chip-list" id="tagList"></div>
+        </section>
+
+        <section class="panel">
+          <h2>경로</h2>
+          <ol class="route-list" id="routeList"></ol>
+        </section>
+
+        <section class="panel">
+          <h2>로그</h2>
+          <div class="event-log" id="eventLog"></div>
+        </section>
+      </aside>
+
+      <aside class="debugger-panel" aria-label="노드 디버거">
+        <section class="panel">
+          <div class="panel-title-row">
+            <h2>Debugger</h2>
+            <span class="pill" id="nodeCountLabel">0 nodes</span>
+          </div>
+          <label class="field">
+            <span>검색</span>
+            <input id="nodeSearchInput" type="search" placeholder="id, 태그, 대사">
+          </label>
+          <svg class="debug-map" id="debugMap" role="img" aria-label="분기 흐름 맵"></svg>
+          <div class="debug-node-list" id="debugNodeList"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="./story-prototype.js?v=20260704a"></script>
+</body>
+</html>

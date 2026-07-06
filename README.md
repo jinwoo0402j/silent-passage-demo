@@ -9,6 +9,12 @@
 - Worldline Script Editor: `worldline-editor.html`
 - Worldline Script List: `worldlines.html`
 - 07A Rooftop Worldline: `worldline-07a-rooftop.html`
+- Story Prototype Runner: `story-prototype.html?doc=worldlines/07a-rooftop-sequence.worldline.json`
+- Lore Graph Editor: `lore-editor.html`
+- Lore Graph List: `lore.html`
+- Silent Passage Core Lore: `lore-editor.html?doc=lore/silent-passage-core.lore.json`
+- Silent Passage Interest Ladder Lore: `lore-editor.html?doc=lore/silent-passage-interest-ladder.lore.json`
+- Claude LoreDoc Prompt: `lore/claude-loredoc-prompt.md`
 - Level Design Handoff Page: `level-design.html`
 - Level design workflow: [levels/README.md](levels/README.md)
 - Level validation script: [scripts/validate-levels.mjs](scripts/validate-levels.mjs)

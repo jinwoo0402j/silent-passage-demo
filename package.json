@@ -1,0 +1,21 @@
+{
+  "name": "silent-passage-demo",
+  "version": "1.0.0",
+  "description": "2D side-view extraction action prototype focused on movement, dual-arm weapons, connected levels, and aftermath Face-off interactions.",
+  "main": "main.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jinwoo0402j/silent-passage-demo.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/jinwoo0402j/silent-passage-demo/issues"
+  },
+  "homepage": "https://github.com/jinwoo0402j/silent-passage-demo#readme"
+}

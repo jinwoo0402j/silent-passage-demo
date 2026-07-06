@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>신체/팔 시스템 프로토타입</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./arm-prototype.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <p class="eyebrow">Body / Arm System</p>
+        <h1 id="titleLabel">신체 · 팔 프로토타입</h1>
+      </div>
+      <div class="top-actions" aria-label="런 조작">
+        <span class="pill" id="runPill">대기</span>
+        <button type="button" id="backButton">이전</button>
+        <button type="button" id="restartButton">처음부터</button>
+      </div>
+    </header>
+
+    <main class="prototype-layout">
+      <!-- LEFT: 플레이어 패널 -->
+      <section class="player-panel" aria-label="스토리 플레이">
+        <div class="scene-frame" id="sceneFrame">
+          <img id="sceneImage" alt="" draggable="false">
+          <div class="scene-fallback" id="sceneFallback">
+            <span id="sceneFallbackTag">SILENT PASSAGE</span>
+          </div>
+          <div class="scene-overlay">
+            <span id="locationLabel">—</span>
+            <span id="stepLabel">0 steps</span>
+          </div>
+        </div>
+
+        <div class="script-panel">
+          <div class="node-title-row">
+            <div>
+              <p class="eyebrow" id="sceneTag">Scene</p>
+              <h2 id="sceneTitle">—</h2>
+            </div>
+            <div class="tag-row" id="crisisRow"></div>
+          </div>
+
+          <div class="line-list" id="lineList" aria-live="polite"></div>
+
+          <div class="aftermath" id="aftermath" hidden>
+            <span class="aftermath-label">여파</span>
+            <div class="aftermath-body">
+              <p id="aftermathText"></p>
+              <div class="delta-chip-row" id="aftermathDeltas"></div>
+            </div>
+          </div>
+
+          <div class="choice-list" id="choiceList"></div>
+        </div>
+      </section>
+
+      <!-- MIDDLE: 파라미터 HUD -->
+      <aside class="hud-panel" aria-label="신체 상태 HUD">
+        <section class="panel">
+          <div class="panel-title-row">
+            <h2>신체 무결성</h2>
+            <span class="pill" id="armStatePill">정상</span>
+          </div>
+          <div class="arm-grid" id="armGrid"></div>
+        </section>
+
+        <section class="panel">
+          <h2>능력 · 유대</h2>
+          <div class="meter-list" id="resourceList"></div>
+        </section>
+
+        <section class="panel">
+          <h2>부담 · 잔류</h2>
+          <div class="meter-list" id="burdenList"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-title-row">
+            <h2>상태 판정</h2>
+            <span class="pill" id="statusCountPill">0</span>
+          </div>
+          <div class="status-chip-list" id="statusList"></div>
+        </section>
+      </aside>
+
+      <!-- RIGHT: 추적/디버그 -->
+      <aside class="tracker-panel" aria-label="추적">
+        <section class="panel">
+          <div class="panel-title-row">
+            <h2>플래그</h2>
+            <span class="pill" id="flagCountPill">0</span>
+          </div>
+          <div class="chip-list" id="flagList"></div>
+        </section>
+
+        <section class="panel">
+          <h2>경로</h2>
+          <ol class="route-list" id="routeList"></ol>
+        </section>
+
+        <section class="panel">
+          <h2>로그</h2>
+          <div class="event-log" id="eventLog"></div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- 엔딩 오버레이 -->
+    <div class="ending-screen" id="endingScreen" hidden>
+      <div class="ending-card">
+        <p class="eyebrow" id="endingEyebrow">ENDING</p>
+        <h2 id="endingTitle">—</h2>
+        <div class="ending-text" id="endingText"></div>
+        <div class="ending-summary" id="endingSummary"></div>
+        <button type="button" id="endingRestart">다시 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./arm-prototype-scenario.js"></script>
+  <script src="./arm-prototype.js"></script>
+</body>
+</html>

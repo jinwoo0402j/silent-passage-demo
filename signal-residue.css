@@ -1,0 +1,741 @@
+/*
+ * 관제 잔상 (SIGNAL RESIDUE) — 화면 전체가 죽은 CCTV 관제 피드.
+ * 로그도, 미터도, 선택 리스트도, 대사도 없다. 프레임과 격자와 하나의 레티클뿐.
+ */
+:root {
+  color-scheme: dark;
+  --void: #06090a;        /* 화면 = CCTV 암전 */
+  --panel: #10161a;       /* 프레임 크롬 */
+  --panel-soft: #182123;
+  --line: #283537;
+  --line-strong: #526467;
+  --text: #edf0ed;
+  --muted: #a9b5b2;
+  --faint: #687774;
+  --live: #78c6c9;        /* 신호가 닿는 인광 */
+  --safe: #8ac995;
+  --risk: #d6b466;
+  --danger: #d46a66;
+  --memory: #9eb4e5;
+  --admin: #d6ad62;       /* 관리자/경고 앰버 — LOCK·회수신호 약화에만 */
+  --warm: #cbb6a4;        /* JS 가 stability 로 냉각시킴 */
+  --fog: 0;               /* JS 가 정신 안정도로 짙게 함 (0..1) */
+  --shadow: 0 22px 48px rgba(0, 0, 0, 0.42);
+}
+
+* { box-sizing: border-box; }
+
+html, body { min-height: 100%; margin: 0; }
+
+body {
+  background: var(--void);
+  color: var(--text);
+  font: 14px/1.55 "Segoe UI", "Malgun Gothic", Arial, sans-serif;
+  overflow: hidden;
+}
+
+/* ── 최심층: 침수 도시 위에 뜬 감시 화면 ─────────────────────────────── */
+.city-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: url("./assets/backgrounds/title-flooded-city-dawn.png") center 30% / cover no-repeat;
+  filter: blur(24px) saturate(0.35) brightness(0.5);
+  opacity: 0.1;
+  pointer-events: none;
+}
+.city-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(120% 90% at 50% 40%, rgba(6, 9, 10, 0.35), rgba(6, 9, 10, 0.82) 78%);
+  pointer-events: none;
+}
+
+/* ── diegetic 관제 프레임: 베젤 + 브라켓 코너 + 신호줄 ─────────────────── */
+.frame {
+  position: relative;
+  z-index: 2;
+  min-height: 100vh;
+  padding: clamp(10px, 2.2vw, 22px);
+  display: flex;
+  flex-direction: column;
+}
+.frame::before {
+  /* 안쪽 1px 하이라이트 라인 */
+  content: "";
+  position: absolute;
+  inset: clamp(6px, 1.4vw, 14px);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.frame::after {
+  /* 상시 CRT 스캔라인 + 가장자리 비네트 (아주 느리게 위로 흐름) */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background:
+    radial-gradient(130% 120% at 50% 45%, transparent 58%, rgba(0, 0, 0, 0.55) 100%),
+    repeating-linear-gradient(180deg, transparent 0 3px, rgba(0, 0, 0, 0.22) 3px 4px);
+  background-size: 100% 100%, 100% 5px;
+  animation: scan-drift 8s linear infinite;
+}
+.frame.is-reject { animation: frame-reject 0.42s ease; }
+
+/* 네 모서리 브라켓 코너 마크 */
+.corner {
+  position: absolute;
+  width: clamp(16px, 3vw, 28px);
+  height: clamp(16px, 3vw, 28px);
+  z-index: 30;
+  pointer-events: none;
+  border-color: var(--line-strong);
+}
+.corner-tl { top: clamp(6px, 1.4vw, 14px); left: clamp(6px, 1.4vw, 14px); border-top: 2px solid; border-left: 2px solid; }
+.corner-tr { top: clamp(6px, 1.4vw, 14px); right: clamp(6px, 1.4vw, 14px); border-top: 2px solid; border-right: 2px solid; }
+.corner-bl { bottom: clamp(6px, 1.4vw, 14px); left: clamp(6px, 1.4vw, 14px); border-bottom: 2px solid; border-left: 2px solid; }
+.corner-br { bottom: clamp(6px, 1.4vw, 14px); right: clamp(6px, 1.4vw, 14px); border-bottom: 2px solid; border-right: 2px solid; }
+
+/* 상단 단일 신호줄 + 리셋 */
+.signal-bar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px clamp(12px, 2.5vw, 26px);
+  min-height: 34px;
+}
+.feed {
+  color: var(--live);
+  font: 600 11px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.82;
+  text-shadow: 0 0 10px rgba(120, 198, 201, 0.25);
+}
+.feed.is-override {
+  color: var(--admin);
+  text-shadow: 0 0 10px rgba(214, 173, 98, 0.4);
+  animation: override-blink 0.9s steps(2, end) infinite;
+}
+@keyframes override-blink { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.5; } }
+
+.reset {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.reset:hover { color: var(--live); border-color: var(--line-strong); }
+.reset:focus-visible { outline: 2px solid var(--admin); outline-offset: 2px; }
+
+/* 성공 확률 — 결정 시점에만 뜬다 */
+.feed-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.chance {
+  font: 700 10px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.12em;
+  color: var(--live);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.chance.is-on { opacity: 0.85; }
+.chance.is-risky { color: var(--danger); }
+
+/* HP / 정신력 HUD */
+.hud { display: flex; align-items: center; gap: 18px; flex: 1; justify-content: flex-end; min-width: 0; }
+.stat { display: flex; align-items: center; gap: 8px; }
+.stat-k {
+  font: 700 10px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.stat-bar {
+  position: relative;
+  width: clamp(52px, 9vw, 96px);
+  height: 5px;
+  border-radius: 999px;
+  background: #0e1416;
+  overflow: hidden;
+}
+.stat-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill, 100%);
+  border-radius: 999px;
+  transition: width 0.5s ease, background 0.5s ease;
+}
+#hpMeter .stat-bar i { background: linear-gradient(90deg, #6ee7b7, var(--live)); }
+#mindMeter .stat-bar i { background: linear-gradient(90deg, var(--warm), var(--memory)); }
+.stat.is-low .stat-bar i { background: var(--admin) !important; }
+.stat.is-crit .stat-bar i { background: var(--danger) !important; }
+.stat-v {
+  font: 700 11px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 58px;
+}
+.stat.is-crit .stat-v { color: var(--danger); }
+.reprint-tag {
+  font: 700 10px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.12em;
+  color: var(--danger);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.reprint-tag.is-on { opacity: 0.9; }
+
+/* 이벤트 성공/실패 · 재출력 — 프레임 플래시로만 알림 */
+.frame.is-hit-ok { animation: hit-ok 0.7s ease; }
+.frame.is-hit-bad { animation: hit-bad 0.7s ease; }
+.frame.is-reprint { animation: hit-reprint 0.72s ease; }
+@keyframes hit-ok { 0%, 100% { box-shadow: none; } 25% { box-shadow: inset 0 0 0 2px rgba(120, 198, 201, 0.42); } }
+@keyframes hit-bad { 0%, 100% { box-shadow: none; } 12%, 42% { box-shadow: inset 0 0 0 2px rgba(212, 106, 102, 0.6); } }
+@keyframes hit-reprint { 0%, 100% { box-shadow: none; } 30% { box-shadow: inset 0 0 0 3px rgba(214, 173, 98, 0.62); } }
+
+/* ── 선택지 스트립 (진입한 미해결 방에서만) ─────────────────────────────── */
+.choices {
+  position: relative;
+  z-index: 16;
+  display: none;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px clamp(12px, 3vw, 30px) clamp(10px, 2vw, 20px);
+}
+.choices.is-on { display: flex; animation: choices-in 0.28s ease both; }
+@keyframes choices-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--live);
+  border-radius: 6px;
+  padding: 8px 13px;
+  background: rgba(16, 22, 26, 0.9);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.12s ease;
+}
+.choice:hover { background: rgba(24, 33, 35, 0.95); transform: translateY(-1px); }
+.choice:focus-visible { outline: 2px solid var(--admin); outline-offset: 2px; }
+.choice .ch-n {
+  font: 700 10px/1 Consolas, "D2Coding", monospace;
+  color: var(--void);
+  background: var(--live);
+  width: 16px; height: 16px;
+  display: grid; place-items: center;
+  border-radius: 3px;
+}
+.choice .ch-l { font-size: 13px; letter-spacing: 0.02em; }
+.choice .ch-p {
+  font: 700 12px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.04em;
+  color: var(--live);
+  font-variant-numeric: tabular-nums;
+}
+.choice.is-risky { border-left-color: var(--admin); }
+.choice.is-risky .ch-n { background: var(--admin); }
+.choice.is-risky .ch-p { color: var(--admin); }
+/* 강제 명령(착취) — 붉은 경고 */
+.choice.is-force { border-left-color: var(--danger); }
+.choice.is-force .ch-n { background: var(--danger); }
+.choice.is-force .ch-l, .choice.is-force .ch-p { color: var(--danger); }
+
+/* ── 결과판 (선택 확정 후, 다음 이동 전까지) ───────────────────────────── */
+/* 선택지 스트립과 같은 하단 위치 · 같은 톤. pending=선택지 / lastEvent=결과판. */
+.result {
+  position: relative;
+  z-index: 16;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 4px clamp(12px, 3vw, 30px) clamp(10px, 2vw, 20px);
+  text-align: center;
+}
+.result.is-on { display: flex; animation: result-in 0.28s ease both; }
+@keyframes result-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+/* 판정 배지 — 성공은 담담한 청록, 실패는 붉은 강조 */
+.result-verdict {
+  font: 700 11px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: rgba(16, 22, 26, 0.9);
+}
+.result.is-success .result-verdict { color: var(--live); border-left: 3px solid var(--live); }
+.result.is-fail .result-verdict { color: var(--danger); border-left: 3px solid var(--danger); }
+
+/* HP · 정신력 증감 — 수치는 mono */
+.result-stats {
+  font: 700 12px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.result.is-fail .result-stats { color: var(--danger); }
+
+/* 얻은 보상(성공 시만) — 자리표시 */
+.result-loot {
+  font: 700 11px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.06em;
+  color: var(--live);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+}
+
+/* 아이 대사 — 온기색으로 떠서 '목소리'처럼. 한 줄 전체 폭. */
+.result-line {
+  flex: 1 0 100%;
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: var(--warm);
+  opacity: 0.92;
+}
+
+/* 선택지 대기 중인 방 — 은은한 강조 */
+.cell.is-pending { box-shadow: inset 0 0 0 1px rgba(120, 198, 201, 0.4); }
+.reticle.is-pending .rk { border-color: var(--live); filter: drop-shadow(0 0 6px rgba(120, 198, 201, 0.7)); }
+
+/* ── 격자 ──────────────────────────────────────────────────────────── */
+.stage {
+  position: relative;
+  z-index: 10;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(10px, 2.5vw, 30px);
+}
+.grid {
+  position: relative;
+  width: min(720px, 100%);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(96px, 1fr));
+  grid-auto-rows: minmax(108px, 1fr);
+  gap: 12px;
+}
+
+/* ── 셀 ───────────────────────────────────────────────────────────── */
+.cell {
+  position: relative;
+  min-height: 108px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 9px;
+  border: 0;
+  border-radius: 5px;
+  padding: 12px;
+  color: var(--muted);
+  background: #0a0e0f;
+  cursor: default;
+  overflow: hidden;
+  isolation: isolate;
+  transition: background 0.4s ease, opacity 0.4s ease;
+}
+.cell.is-null {
+  /* 죽은/빈 셀: 순수 노이즈, 완전 inert */
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 8px),
+    #080b0c;
+  opacity: 0.35;
+}
+
+/* 미해상(신호 없는) 셀: 죽은 노이즈로 남는다 */
+.cell.is-dead {
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 9px),
+    #090d0e;
+  color: var(--faint);
+  animation: noise-flicker 2.6s steps(2, end) infinite;
+}
+.cell.is-dead .code { color: var(--faint); opacity: 0.5; letter-spacing: 0.24em; }
+
+/* 해상된 셀: scan-resolve 로 인광이 차오른다 */
+.cell.is-live {
+  background:
+    linear-gradient(180deg, rgba(120, 198, 201, 0.05), transparent 60%),
+    linear-gradient(135deg, #141b1e, #0a0f11);
+  color: var(--live);
+  animation: scan-resolve 0.38s ease-out both;
+}
+.cell.is-deep::after {
+  /* 안쪽 깊이 = 회수 신호 약화 = 더 거친 스캔 노이즈 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 6px);
+  opacity: 0.6;
+  animation: noise-flicker 1.8s steps(2, end) infinite;
+}
+
+.cell.is-reachable { cursor: pointer; }
+.cell:disabled { cursor: default; }
+
+.cell.is-visited:not(.is-current) { opacity: 0.82; }
+
+/* 현재 아이가 있는 셀: 인광이 가장 진하고 미세 호흡 */
+.cell.is-current {
+  color: var(--warm);
+  box-shadow: inset 0 0 0 1px rgba(203, 182, 164, 0.28), inset 0 0 26px rgba(203, 182, 164, 0.12);
+  animation: cell-breathe 2.4s ease-in-out infinite;
+}
+/* HOME(회수 원점): 유일하게 노이즈 없이 완전 해상 */
+.cell.is-anchor.is-live {
+  background: linear-gradient(180deg, rgba(203, 182, 164, 0.06), transparent 65%), #0e1315;
+}
+.cell.is-anchor.is-live::after { display: none; }
+
+/* 셀 브라켓 코너 — 살아있는 셀만 형체를 드러낸다 */
+.brk {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  z-index: 4;
+  border-color: currentColor;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.cell.is-live .brk, .cell.is-current .brk { opacity: 0.55; }
+.brk-tl { top: 8px; left: 8px; border-top: 1.5px solid; border-left: 1.5px solid; }
+.brk-tr { top: 8px; right: 8px; border-top: 1.5px solid; border-right: 1.5px solid; }
+.brk-bl { bottom: 8px; left: 8px; border-bottom: 1.5px solid; border-left: 1.5px solid; }
+.brk-br { bottom: 8px; right: 8px; border-bottom: 1.5px solid; border-right: 1.5px solid; }
+
+/* 아이콘 (센서가 인식한 실루엣) */
+.glyph {
+  position: relative;
+  z-index: 4;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+}
+.glyph svg { width: 30px; height: 30px; overflow: visible; }
+.code {
+  position: relative;
+  z-index: 4;
+  font: 700 11px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.12em;
+  color: var(--faint);
+}
+
+/* kind 색 — 아이콘에만 */
+.cell.safe.is-live { color: var(--safe); }
+.cell.risk.is-live { color: var(--risk); }
+.cell.danger.is-live { color: var(--danger); }
+.cell.memory.is-live { color: var(--memory); }
+.cell.is-current { color: var(--warm); } /* 현재 셀은 온기색이 우선 */
+
+/* 미해상 셀의 흐린 신호 막대 잔상 */
+.dead-bars { gap: 4px; }
+.dead-bars i {
+  display: block;
+  width: 3px;
+  height: 16px;
+  background: currentColor;
+  opacity: 0.32;
+  animation: bar-blink 1.4s steps(2, end) infinite;
+}
+.dead-bars i:last-child { height: 22px; animation-delay: 0.5s; }
+
+/* ── 방 종류별 모션 시그니처 ──────────────────────────────────────── */
+.cell.memory.is-live .glyph::after {
+  /* 닮은 목소리의 어긋난 이중 잔상 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: inherit;
+}
+.cell.combat.is-live .glyph { animation: host-scan 3.2s ease-in-out infinite; }
+.cell.power.is-live .glyph { animation: pwr-jitter 2.4s steps(2, end) infinite; }
+.cell.memory.is-live .glyph { animation: mem-echo 3.6s ease-in-out infinite; }
+
+/* LOCK: 앰버 브라켓에 갇히고, 격자 너머로 보상 파편이 새어나온다(미끼) */
+.cell.is-locked.is-live { color: var(--danger); }
+.cell.is-locked.is-live .brk { border-color: var(--admin); opacity: 0.5; }
+.cell.is-locked .bait {
+  position: absolute;
+  z-index: 4;
+  right: 12px;
+  bottom: 12px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--admin);
+  box-shadow: -6px 2px 0 -0.5px rgba(214, 173, 98, 0.6), -3px 7px 0 -1px rgba(214, 173, 98, 0.4);
+  opacity: 0.7;
+  animation: bait-leak 2.8s ease-in-out infinite;
+}
+/* 무장(OVERRIDE) 상태 */
+.cell.is-armed .brk { border-color: var(--admin); opacity: 1; }
+.cell.is-armed { box-shadow: inset 0 0 0 1px rgba(214, 173, 98, 0.5), inset 0 0 30px rgba(214, 173, 98, 0.14); }
+.cell.is-armed .lock-bar { animation: bar-split 0.5s ease infinite alternate; }
+
+/* ── 관제 레티클 ─────────────────────────────────────────────────── */
+.reticle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--rw, 0);
+  height: var(--rh, 0);
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(var(--rx, 0), var(--ry, 0));
+  transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.2, 1), width 0.18s ease, height 0.18s ease, opacity 0.2s ease;
+}
+.reticle.is-on { opacity: 1; }
+.reticle.is-deep { transition-duration: 0.26s; } /* 안쪽일수록 신호 지연 */
+.rk {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-color: var(--live);
+  filter: drop-shadow(0 0 4px rgba(120, 198, 201, 0.5));
+}
+.reticle.is-armed .rk { border-color: var(--admin); filter: drop-shadow(0 0 5px rgba(214, 173, 98, 0.6)); }
+.rk-tl { top: -3px; left: -3px; border-top: 2px solid; border-left: 2px solid; }
+.rk-tr { top: -3px; right: -3px; border-top: 2px solid; border-right: 2px solid; }
+.rk-bl { bottom: -3px; left: -3px; border-bottom: 2px solid; border-left: 2px solid; }
+.rk-br { bottom: -3px; right: -3px; border-bottom: 2px solid; border-right: 2px solid; }
+.reticle.is-nudge { animation: reticle-nudge 0.34s ease; }
+
+/* 회수 완료 오버레이 */
+.is-extracted .stage { opacity: 0.5; transition: opacity 0.8s ease; }
+.is-extracted .feed { color: var(--faint); }
+
+/* ── 사이드스크롤 전투 (mode==="combat") ─────────────────────────────── */
+/* 전투 중엔 그리드/레티클을 숨기고 무대를 전투 무대로 쓴다. */
+.frame.in-combat .grid,
+.frame.in-combat .reticle { display: none; }
+
+.combat {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  display: none;
+  place-items: center;
+  padding: clamp(8px, 2vw, 20px);
+}
+.combat.is-on { display: grid; }
+
+/* 전투 무대: 내부 좌표 640x260 을 스케일. 박스 프로토타입. */
+.cb-arena {
+  position: relative;
+  width: min(640px, 100%);
+  aspect-ratio: 640 / 260;
+  background:
+    linear-gradient(180deg, rgba(120, 198, 201, 0.03), transparent 60%),
+    linear-gradient(135deg, #10171a, #090d0f);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  overflow: hidden;
+}
+/* 640x260 고정 좌표 스테이지 — JS drawCombat 이 컨테이너 폭에 맞춰 scale(--cb-scale). */
+.cb-scale {
+  position: absolute;
+  top: 0; left: 0;
+  width: 640px; height: 260px;
+  transform-origin: 0 0;
+  transform: scale(var(--cb-scale, 1));
+}
+
+.cb-floor {
+  position: absolute;
+  left: 0; right: 0;
+  top: 210px;            /* floor = 210 (로컬 좌표) */
+  height: 2px;
+  background: var(--line-strong);
+  opacity: 0.8;
+}
+
+.cb-player {
+  position: absolute;
+  top: 0; left: 0;
+  width: 26px; height: 34px;
+  background: var(--live);
+  border-radius: 3px;
+  box-shadow: 0 0 10px rgba(120, 198, 201, 0.35);
+  will-change: transform;
+}
+.cb-player.is-invuln { opacity: 0.35; box-shadow: 0 0 0 2px var(--warm); }
+/* 반동 궤적 = 공격 판정 창. 몸 자체가 무기임을 알리는 발광 포즈. */
+.cb-player.is-recoil { background: var(--warm); box-shadow: 0 0 14px rgba(203, 182, 164, 0.6); }
+
+.cb-enemy {
+  position: absolute;
+  top: 0; left: 0;
+  width: 34px; height: 46px;
+  background: var(--danger);
+  border-radius: 3px;
+  box-shadow: 0 0 10px rgba(212, 106, 102, 0.3);
+  will-change: transform;
+}
+.cb-enemy.is-hit { background: #f0a09c; box-shadow: 0 0 16px rgba(212, 106, 102, 0.7); }
+.cb-enemy.is-subdued { background: var(--faint); opacity: 0.45; box-shadow: none; }
+
+.cb-bullets { position: absolute; top: 0; left: 0; }
+.cb-bullet {
+  position: absolute;
+  top: 0; left: 0;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 8px rgba(212, 106, 102, 0.6);
+}
+
+/* 제압 게이지 — 상단 가로 바 */
+.cb-stagger {
+  position: absolute;
+  top: 10px; left: 12px; right: 12px;
+  height: 6px;
+  border-radius: 999px;
+  background: #0e1416;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.cb-stagger i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--danger), var(--admin));
+  transition: width 0.12s linear;
+}
+
+.cb-keys {
+  position: absolute;
+  bottom: 8px; left: 0;
+  width: 640px;
+  margin: 0;
+  text-align: center;
+  font: 600 11px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+  opacity: 0.7;
+}
+.cb-prompt {
+  position: absolute;
+  top: 108px; left: 0;
+  width: 640px;
+  margin: 0;
+  text-align: center;
+  font: 700 20px/1.2 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.18em;
+  color: var(--live);
+  text-shadow: 0 0 14px rgba(120, 198, 201, 0.4);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.cb-prompt.is-on { opacity: 0.95; }
+
+/* ── 붕괴 오버레이 (gameOver) — 절제된 중앙 표시 ──────────────────────── */
+.collapse-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: radial-gradient(120% 90% at 50% 45%, rgba(6, 9, 10, 0.55), rgba(6, 9, 10, 0.88) 80%);
+}
+.collapse-overlay.is-on { display: flex; animation: result-in 0.3s ease both; }
+.collapse-cause {
+  margin: 0;
+  font: 700 clamp(20px, 4vw, 34px)/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.22em;
+  color: var(--danger);
+  text-shadow: 0 0 20px rgba(212, 106, 102, 0.4);
+}
+.collapse-hint {
+  margin: 0;
+  font: 700 12px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+  opacity: 0.85;
+}
+
+/* ── 애니메이션 ──────────────────────────────────────────────────── */
+@keyframes scan-drift { from { background-position: 0 0, 0 0; } to { background-position: 0 0, 0 -80px; } }
+@keyframes scan-resolve {
+  from { clip-path: inset(0 0 100% 0); opacity: 0; }
+  to { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@keyframes cell-breathe {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(203, 182, 164, 0.24), inset 0 0 22px rgba(203, 182, 164, 0.10); }
+  50% { box-shadow: inset 0 0 0 1px rgba(203, 182, 164, 0.34), inset 0 0 30px rgba(203, 182, 164, 0.16); }
+}
+@keyframes noise-flicker { 0%, 100% { opacity: 0.55; } 50% { opacity: 0.72; } }
+@keyframes bar-blink { 0%, 100% { opacity: 0.32; } 50% { opacity: 0.16; } }
+@keyframes host-scan { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+@keyframes pwr-jitter { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(0.6px, -0.6px); } }
+@keyframes mem-echo { 0%, 100% { transform: translate(0, 0); opacity: 1; } 50% { transform: translate(0.8px, 0); opacity: 0.9; } }
+@keyframes bait-leak { 0%, 100% { opacity: 0.35; transform: translateX(0); } 50% { opacity: 0.85; transform: translateX(-2px); } }
+@keyframes bar-split { from { transform: translateY(-1px); } to { transform: translateY(1px); } }
+@keyframes reticle-nudge {
+  0% { transform: translate(calc(var(--rx) + var(--nudge-x, 0px)), calc(var(--ry) + var(--nudge-y, 0px))); }
+  55% { transform: translate(calc(var(--rx) + var(--nudge-x, 0px) * -0.35), calc(var(--ry) + var(--nudge-y, 0px) * -0.35)); }
+  100% { transform: translate(var(--rx), var(--ry)); }
+}
+@keyframes frame-reject {
+  0%, 100% { box-shadow: none; }
+  20% { box-shadow: inset 0 0 0 2px rgba(212, 106, 102, 0.45); }
+}
+
+/* ── 반응형 ──────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .signal-bar { flex-wrap: wrap; gap: 8px 12px; }
+  .hud { flex: 1 0 100%; justify-content: flex-start; order: 3; gap: 14px; }
+  .stat-v { min-width: 54px; }
+}
+@media (max-width: 560px) {
+  .grid { grid-template-columns: repeat(3, minmax(72px, 1fr)); grid-auto-rows: minmax(84px, auto); gap: 8px; }
+  .cell { min-height: 84px; padding: 8px; }
+  .glyph { width: 30px; height: 30px; }
+  .glyph svg { width: 24px; height: 24px; }
+  .feed { font-size: 10px; letter-spacing: 0.1em; }
+  .stat-k { display: none; }
+}
+
+/* ── 접근성: 모션 최소화 ─────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .frame::after, .cell.is-live, .cell.is-current, .cell.is-dead,
+  .cell.is-deep::after, .dead-bars i, .cell.combat.is-live .glyph,
+  .cell.power.is-live .glyph, .cell.memory.is-live .glyph,
+  .cell.is-locked .bait, .cell.is-armed .lock-bar, .reticle.is-nudge,
+  .frame.is-hit-ok, .frame.is-hit-bad, .frame.is-reprint,
+  .choices.is-on, .result.is-on, .collapse-overlay.is-on {
+    animation: none !important;
+  }
+  .reticle { transition: opacity 0.2s ease; }
+}

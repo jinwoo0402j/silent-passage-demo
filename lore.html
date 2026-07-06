@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>세계관 설정 목록</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0e1014;
+      --panel: #171a20;
+      --panel-soft: #20242c;
+      --line: #343b48;
+      --text: #f2f4f8;
+      --muted: #a8b0bd;
+      --accent: #6ee7b7;
+      --accent-2: #f9c74f;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0e1014;
+      color: var(--text);
+      font-family: "Segoe UI", "Malgun Gothic", Arial, sans-serif;
+    }
+
+    main {
+      width: min(980px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 28px 0;
+    }
+
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    h1,
+    p {
+      margin: 0;
+    }
+
+    h1 {
+      font-size: clamp(22px, 4vw, 34px);
+      line-height: 1.2;
+    }
+
+    .eyebrow {
+      margin-bottom: 6px;
+      color: var(--accent);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    .open-editor {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0 12px;
+      color: var(--text);
+      background: var(--panel-soft);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      background: var(--panel);
+      text-decoration: none;
+      color: var(--text);
+    }
+
+    .item:hover,
+    .open-editor:hover {
+      border-color: var(--accent);
+    }
+
+    .item strong {
+      display: block;
+      margin-bottom: 5px;
+      overflow-wrap: anywhere;
+    }
+
+    .item span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .badge {
+      border: 1px solid rgba(110, 231, 183, 0.45);
+      border-radius: 999px;
+      padding: 4px 9px;
+      color: #d3ffef;
+      background: rgba(110, 231, 183, 0.1);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    a:focus-visible {
+      outline: 2px solid var(--accent-2);
+      outline-offset: 3px;
+    }
+
+    @media (max-width: 620px) {
+      header,
+      .item {
+        grid-template-columns: 1fr;
+        align-items: stretch;
+      }
+
+      header {
+        display: grid;
+      }
+
+      .open-editor {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <p class="eyebrow">Lore Graphs</p>
+        <h1>세계관 설정 목록</h1>
+      </div>
+      <a class="open-editor" href="./lore-editor.html?doc=lore/silent-passage-core.lore.json">샘플 바로 열기</a>
+    </header>
+
+    <section class="list" aria-label="세계관 설정 맵">
+      <a class="item" href="./lore-editor.html?doc=lore/silent-passage-interest-ladder.lore.json">
+        <span>
+          <strong>Silent Passage - 흥미 사다리 / 삼중 은폐 맵</strong>
+          <span>히로인, 가짜 복사체, 중앙 관리자, 삼중 은폐, 착취/연민 분기, 옥상 이중 반전</span>
+        </span>
+        <span class="badge">18 nodes · 33 edges</span>
+      </a>
+
+      <a class="item" href="./lore-editor.html?doc=lore/silent-passage-core.lore.json">
+        <span>
+          <strong>Silent Passage - 핵심 세계관 맵</strong>
+          <span>쉘터, 침수 도시, 되감기 규칙, 기근 기억, 옥상 시퀀스의 설정 관계</span>
+        </span>
+        <span class="badge">9 nodes · 13 edges</span>
+      </a>
+    </section>
+  </main>
+</body>
+</html>

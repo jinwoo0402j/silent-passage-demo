@@ -1,0 +1,626 @@
+{
+  "nodes": [
+    {
+      "id": "lore-heroine",
+      "title": "히로인 (07A)",
+      "category": "character",
+      "summary": "재출력 붕괴를 집착과 사랑만으로 버티는, 이 임무의 유일한 적격자이자 플레이어가 다루는 존재.",
+      "body": "군의 병기이자 불멸의 존재. 귀엽고 소심하고 나른해 보이지만 심지는 올곧으며, 그 올곧음조차 집착의 다른 이름이다. 재출력 반복으로 인한 정신 붕괴에 대한 유일한 내성이 집착과 사랑이라, 성격 설정이 곧 생존 시스템이다. 자료상 아내의 사체에서 건진 아이의 유전자를 복제한 실험적 개체로 암시된다.",
+      "tags": [
+        "07A",
+        "무명",
+        "병기",
+        "불멸",
+        "주인공"
+      ],
+      "visibility": "player-visible",
+      "importance": 5,
+      "script_refs": [],
+      "x": 1040,
+      "y": 872
+    },
+    {
+      "id": "lore-player-drone",
+      "title": "플레이어 (드론 / 가짜 복사체)",
+      "category": "character",
+      "summary": "현실에서 접속한 존재로, 히로인은 아버지의 복사체라 믿지만 실제로는 진짜를 못 찾게 막는 완충재다.",
+      "body": "플레이어는 현실에서 이 세계에 접속한 존재이며, 아버지가 딸을 위해 남겨둔 구원자 장치의 자리에 앉는다. 히로인은 나를 아버지의 정신 복사체로 믿고 천천히 기억이 돌아올 거라 여긴다. 실제로는 아버지의 복사체가 아니며, 딸을 위로하는 동시에 진짜 아버지를 찾지 못하게 막는 완충재로 기능한다. 플레이어 역시 정부에 감시당하며 목숨 걸고 싸우는 말단일 뿐 전능한 구원자가 아니다.",
+      "tags": [
+        "플레이어",
+        "드론",
+        "구원자장치",
+        "완충재"
+      ],
+      "visibility": "spoiler",
+      "importance": 5,
+      "script_refs": [],
+      "x": 1440,
+      "y": 1136
+    },
+    {
+      "id": "lore-father",
+      "title": "아버지 (중앙 관리자)",
+      "category": "character",
+      "summary": "재출력 기술의 창시자이자 최종 보스로, 죽는 데 실패해 자기 기술의 첫 피해자가 된 인물.",
+      "body": "영생 프로젝트의 제안자이자 실질 기술자. 전쟁으로 아내를 잃고 죄책감과 상실로 자살했으나, 자기가 만든 기술이 그를 강제 재출력해 중앙 관리자로 존재한다. 창시자 본인이 세계 누구보다 먼저·잔인하게 '허락되지 않는 죽음'을 겪은 자다. 딸을 향한 침묵은 애정·비겁·자기기만이 뒤엉켜 본인조차 경계를 모르며, 이 복합성은 확정되지 않은 채 남는다.",
+      "tags": [
+        "아버지",
+        "중앙관리자",
+        "최종보스",
+        "창시자"
+      ],
+      "visibility": "spoiler",
+      "importance": 5,
+      "script_refs": [],
+      "x": 640,
+      "y": 872
+    },
+    {
+      "id": "lore-mother",
+      "title": "어머니 (아내)",
+      "category": "character",
+      "summary": "전쟁으로 죽은 아내이자 연구 소재로 소진된 존재로, 그녀를 되살리려는 시도가 무명 사태의 원인이다.",
+      "body": "아버지가 사랑한 아내로 전쟁 중 사망했다. 연구 소재로 사용되어 소진되었고, 그 사체에서 건진 아이가 히로인의 원본이 된다. 도시 사람들의 기억 속에 흩어진 그녀를 재구현하려는 기술이 무명 사태를 일으킨다. 자살·부활 연구·영생 기술이 모두 이 상실에서 파생된다.",
+      "tags": [
+        "아내",
+        "어머니",
+        "연구소재",
+        "재구현대상"
+      ],
+      "visibility": "spoiler",
+      "importance": 4,
+      "script_refs": [],
+      "x": 1040,
+      "y": 80
+    },
+    {
+      "id": "lore-military",
+      "title": "군",
+      "category": "faction",
+      "summary": "히로인을 병기로 굴리기 위해 아버지의 죽음 프레임을 유지하는, 순수 효용의 세력.",
+      "body": "봉쇄 도시의 기술을 확보해 전쟁 위협을 해결하려는 국가 세력. 히로인 이전에도 다수의 희생양을 도시에 투입해 소모했다. 히로인의 동기('아버지 부활')를 유지해야 병기를 계속 굴릴 수 있어, 아버지가 자살했다는 절반의 진실을 이익 때문에 유지한다. 삼중 은폐 중 가장 차가운 축이며 세계관의 자본·효용 논리에 직접 붙는다.",
+      "tags": [
+        "군",
+        "국가",
+        "효용",
+        "감시"
+      ],
+      "visibility": "player-visible",
+      "importance": 4,
+      "script_refs": [],
+      "x": 1840,
+      "y": 1400
+    },
+    {
+      "id": "lore-managers",
+      "title": "4인의 관리자",
+      "category": "faction",
+      "summary": "입장 코드를 나눠 가진 4명의 보스이자, 연민을 품고도 무력에 주저앉은 히로인의 가능한 미래.",
+      "body": "전직 공무원·연구자로, 굶주리는 국민에 연민을 품고 스스로 영생에 진입해 죽지 못한 채 연구 대상이자 생산 부품이 됐다. 회의를 품었으나 '바꿀 수 없다'에 안착했고, 반항할 때마다 권한을 뺏겨 지금은 부하를 지키려 숨죽인다. 성향은 제각각이며, 코드를 넘기며 진실을 얼마나 흘리는지가 곧 성향축이 된다. 삼중 은폐 중 유일하게 새는 밸브다.",
+      "tags": [
+        "관리자",
+        "보스",
+        "거울",
+        "누출밸브"
+      ],
+      "visibility": "player-visible",
+      "importance": 4,
+      "script_refs": [],
+      "x": 240,
+      "y": 1136
+    },
+    {
+      "id": "lore-food-manager",
+      "title": "식량 생산 관리자 (첫 보스)",
+      "category": "character",
+      "summary": "전쟁 트라우마로 붕괴 후에도 강박적으로 식량을 찍어내는, 확정된 첫 관문.",
+      "body": "4인 관리자 중 확정된 첫 번째 보스. 전쟁의 트라우마로 인해 문명 붕괴 이후에도 멈추지 못하고 강박적으로 식량을 생산한다. '멈추지 못하는 것들'의 대표 사례이자, 첫 관문에서는 진실을 거의 흘리지 않는 위치로 배치된다. 이해와 공감으로 접근하는 설계 원칙('무찌르기보다 이해하기')의 첫 시험대다.",
+      "tags": [
+        "식량관리자",
+        "첫보스",
+        "전쟁트라우마",
+        "강박생산"
+      ],
+      "visibility": "player-visible",
+      "importance": 3,
+      "script_refs": [],
+      "x": 240,
+      "y": 1400
+    },
+    {
+      "id": "lore-flooded-city",
+      "title": "봉쇄 도시 (침수된 해운대)",
+      "category": "place",
+      "summary": "정체성이 흩어지고 녹는 특수 환경으로, 임무의 무대이자 무명 현상이 벌어지는 곳.",
+      "body": "탈환이 목표인 봉쇄 도시. 통신이 끊기고 정체성이 흩어져 용해되어, 인간은 오래 제정신을 못 버틴다. 기술 확보가 목적이라 핵·폭탄 투하도 불가능하다. 무명 현상이 이곳 사람들의 기억에서 아내를 추출하며 벌어지는 무대다.",
+      "tags": [
+        "봉쇄도시",
+        "해운대",
+        "침수",
+        "무대"
+      ],
+      "visibility": "player-visible",
+      "importance": 4,
+      "script_refs": [],
+      "x": 1840,
+      "y": 1136
+    },
+    {
+      "id": "lore-central-facility",
+      "title": "메인 통제 기관",
+      "category": "place",
+      "summary": "무명 현상의 원인이 있는 최종 목적지로, 4개의 입장 코드가 있어야 진입 가능하다.",
+      "body": "무명 현상을 일으키는 원인이 자리한 중앙 시설. 이곳의 원인을 제거하면 임무가 종료된다. 진입에는 입장 코드가 필요하며, 코드는 4인의 관리자가 하나씩 나눠 가졌다. 중앙 관리자(아버지)가 있는 최종 지점이다.",
+      "tags": [
+        "통제기관",
+        "최종목적지",
+        "입장코드"
+      ],
+      "visibility": "player-visible",
+      "importance": 4,
+      "script_refs": [],
+      "x": 1440,
+      "y": 872
+    },
+    {
+      "id": "lore-reprint",
+      "title": "재출력 기술",
+      "category": "rule",
+      "summary": "죽어도 다시 뽑아내지만 반복할수록 정신이 붕괴하는, 세계의 핵심 작동 규칙.",
+      "body": "아버지가 만든 불멸 기술로, 죽어도 정신을 다시 출력해 버티게 한다. 그러나 반복할수록 정신이 붕괴하며, 유일한 내성이 집착과 사랑이다. 창시자 본인을 강제 재출력해 '허락되지 않는 죽음'을 만들어낸 저주의 근원이다. 윤회(죽음-재출력 반복) 테마의 시스템적 구현이다.",
+      "tags": [
+        "재출력",
+        "불멸",
+        "윤회",
+        "정신붕괴"
+      ],
+      "visibility": "player-visible",
+      "importance": 5,
+      "script_refs": [],
+      "x": 1040,
+      "y": 608
+    },
+    {
+      "id": "lore-namelessness",
+      "title": "무명 현상",
+      "category": "rule",
+      "summary": "기억 속 아내를 추출당해 사람들의 정체성이 녹는 현상으로, 임무가 제거하려는 대상.",
+      "body": "도시 사람들의 정체성이 흩어지고 용해되는 현상. 표면적으로는 환경 재난이지만, 실제 원인은 사람들의 기억에서 아내를 긁어모아 재구현하려는 기술이다. 무명(namelessness) 테마의 직접적 발현이며, 이 원인을 제거하는 것이 임무의 종착점이다.",
+      "tags": [
+        "무명",
+        "정체성용해",
+        "기억추출"
+      ],
+      "visibility": "player-visible",
+      "importance": 5,
+      "script_refs": [],
+      "x": 1440,
+      "y": 608
+    },
+    {
+      "id": "lore-resurrection-tech",
+      "title": "아내 재구현 기술 (부활 연구)",
+      "category": "rule",
+      "summary": "죽은 아내를 되살리려는 시도로, 영생 기술은 부산물이고 무명 사태는 그 대가다.",
+      "body": "본래 목적은 죽은 자의 부활, 구체적으로는 죽은 아내의 재구현이었다. 영생 기술조차 이 연구의 부산물일 뿐이다. 도시 사람들의 기억에서 아내를 추출하는 과정이 무명 현상의 실제 원인이 된다. 이 설정이 ⑦→⑧ 반전의 축이다.",
+      "tags": [
+        "부활연구",
+        "아내재구현",
+        "부산물"
+      ],
+      "visibility": "spoiler",
+      "importance": 5,
+      "script_refs": [],
+      "x": 1040,
+      "y": 344
+    },
+    {
+      "id": "lore-triple-concealment",
+      "title": "삼중 은폐 구조",
+      "category": "rule",
+      "summary": "세 주체가 각자 다른 이유로 '자살'이라는 절반의 진실을 유지하는, 반전을 지탱하는 구조.",
+      "body": "아버지(애정·비겁·자기기만), 군(순수 효용), 관리자(무력)가 각자 다른 이유로 같은 절반의 진실을 유지한다. 딸에게 전해진 '자살'은 거짓이 아니라 잘린 절반의 진실이라 방어할 구멍이 구조적으로 막혀 있다. 아버지·군의 은폐는 게임 내내 굳건하고, 관리자 층만 의도적으로 새는 밸브다. 정보 공개 속도를 관리자 4명에게 나눠 실을 수 있다.",
+      "tags": [
+        "삼중은폐",
+        "절반의진실",
+        "누출설계"
+      ],
+      "visibility": "internal",
+      "importance": 5,
+      "script_refs": [],
+      "x": 640,
+      "y": 1136
+    },
+    {
+      "id": "lore-choice-axis",
+      "title": "착취 / 연민 분기",
+      "category": "rule",
+      "summary": "히로인을 도구로 굴릴지 연민으로 대할지의 선택축으로, 관리자 관문마다 그녀의 정신에 새겨진다.",
+      "body": "착취는 그녀를 도구로 굴려 쉽고 빠르게 강해지되 정신을 망가뜨리고, 연민은 힘들게 돌아가되 그녀를 에고에서 공감으로 성장시킨다. 현실에서 작동하는 그 메커니즘 그대로다. 각 관리자 관문에서의 설득/살해가 이 선택이 실제로 새겨지는 무대다. 이 행로가 옥상 반전에서 같은 대사를 다르게 들리게 만든다.",
+      "tags": [
+        "착취",
+        "연민",
+        "분기",
+        "성장"
+      ],
+      "visibility": "player-visible",
+      "importance": 5,
+      "script_refs": [],
+      "x": 640,
+      "y": 1400
+    },
+    {
+      "id": "lore-rooftop-reveal",
+      "title": "옥상 이중 반전",
+      "category": "event",
+      "summary": "'난 네 아버지가 아니다'와 '진짜는 저 안에 있다'가 겹쳐 딸이 두 번 버림받는 절정 장면.",
+      "body": "플레이어가 아버지의 복사체가 아님을 고백하고(1차), 진짜 아버지가 최종 보스로 도시 안에 있으며 그마저 딸을 만나고 싶어 하지 않았음이 드러난다(2차). 딸은 가짜에게 한 번, 진짜에게 한 번 버림받는다. 진짜의 버림이 애정인지 비겁인지는 확정되지 않으며, 플레이어의 행로가 같은 대사의 무게를 바꾼다. 07A 옥상 시퀀스 자료와 연결되는 절정부다.",
+      "tags": [
+        "옥상",
+        "이중반전",
+        "절정",
+        "07A"
+      ],
+      "visibility": "spoiler",
+      "importance": 5,
+      "script_refs": [
+        "07A_rooftop_sequence.md"
+      ],
+      "x": 1440,
+      "y": 1400
+    },
+    {
+      "id": "lore-cannot-stop",
+      "title": "멈추지 못하는 것들",
+      "category": "theme",
+      "summary": "영원히 도는 시스템·재출력·강박 생산·죽지 못한 아버지 전부를 묶는, 세계를 채운 저주.",
+      "body": "이 세계엔 멈추지 못하는 것들만 가득하다. 영원히 도는 AI, 재출력 포드, 굶주림에 식량을 찍어내는 관리자, 죽지 못한 아버지, 되살려지다 만 아내. 유일하게 열려 있는 질문은 '사랑만은 멈출 수 있는가'이며, 콘크리트 속에 핀 꽃이 그 답을 대신한다. 코다에서 첫 질문으로 되감는 축이다.",
+      "tags": [
+        "멈추지못함",
+        "저주",
+        "코다",
+        "콘크리트꽃"
+      ],
+      "visibility": "internal",
+      "importance": 4,
+      "script_refs": [],
+      "x": 1040,
+      "y": 1664
+    },
+    {
+      "id": "lore-compassion-question",
+      "title": "연민은 존재할 수 있는가",
+      "category": "theme",
+      "summary": "생존이라는 신 앞에서 자기 몫을 내어줄 수 있는가를 묻는, 게임의 근본 주제.",
+      "body": "현실의 1:1 비유로, 강자→약자→더 약한 약자를 약탈하는 순환과 자본이라는 신이 인간의 가치를 나누는 세계를 그린다. 신도 철학도 도덕도 양심도 단어에 불과한 시대에 연민이라는 사랑이 존재할 수 있는지를 묻는다. 답을 주지 않고 묻기만 하는 것이 게임의 태도다. 모든 선택과 반전이 이 질문으로 수렴한다.",
+      "tags": [
+        "연민",
+        "생존윤리",
+        "자본신",
+        "근본주제"
+      ],
+      "visibility": "internal",
+      "importance": 5,
+      "script_refs": [],
+      "x": 1440,
+      "y": 1664
+    },
+    {
+      "id": "lore-heroine-origin-clue",
+      "title": "떡밥: 어머니는 소재로 쓰였다",
+      "category": "clue",
+      "summary": "②단계에 심어 ⑧에서 회수하는, 히로인의 정체를 미리 흘리는 씨앗.",
+      "body": "'어머니가 연구 소재로 소진됐다'는 초반 정보는 '이 애는 대체 어디서 왔는가'라는 궁금증을 심는 떡밥이다. 후반 ⑧단계에서 히로인이 아내의 사체에서 건진 아이의 유전자 복제체라는 진상으로 회수된다. 사다리를 앞뒤로 묶는 장치다.",
+      "tags": [
+        "떡밥",
+        "회수",
+        "기원",
+        "씨앗"
+      ],
+      "visibility": "internal",
+      "importance": 3,
+      "script_refs": [],
+      "x": 1040,
+      "y": 1400
+    }
+  ],
+  "edges": [
+    {
+      "id": "lore-edge-001",
+      "source": "lore-reprint",
+      "target": "lore-heroine",
+      "type": "requires",
+      "label": "생존조건",
+      "note": "재출력 붕괴 내성이 집착과 사랑이라 히로인의 성격이 곧 생존 시스템이 된다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-002",
+      "source": "lore-father",
+      "target": "lore-reprint",
+      "type": "causes",
+      "label": "창시",
+      "note": "아버지가 재출력 기술을 만든 원 창시자다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-003",
+      "source": "lore-reprint",
+      "target": "lore-father",
+      "type": "results_in",
+      "label": "강제재출력",
+      "note": "자기 기술이 자살한 창시자를 강제로 재출력해 죽음을 실패시켰다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-004",
+      "source": "lore-mother",
+      "target": "lore-resurrection-tech",
+      "type": "causes",
+      "label": "상실동기",
+      "note": "아내의 죽음이 부활 연구 전체의 출발점이다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-005",
+      "source": "lore-resurrection-tech",
+      "target": "lore-namelessness",
+      "type": "causes",
+      "label": "추출원인",
+      "note": "기억 속 아내를 추출하는 과정이 무명 현상의 실제 원인이다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-006",
+      "source": "lore-resurrection-tech",
+      "target": "lore-reprint",
+      "type": "results_in",
+      "label": "부산물",
+      "note": "영생·재출력 기술은 부활 연구의 부산물로 파생됐다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-007",
+      "source": "lore-namelessness",
+      "target": "lore-flooded-city",
+      "type": "located_in",
+      "label": "발생지",
+      "note": "무명 현상이 봉쇄 도시에서 벌어진다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-008",
+      "source": "lore-military",
+      "target": "lore-heroine",
+      "type": "belongs_to",
+      "label": "병기운용",
+      "note": "군이 히로인을 병기로 계약·운용한다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-009",
+      "source": "lore-heroine",
+      "target": "lore-flooded-city",
+      "type": "requires",
+      "label": "유일적격",
+      "note": "정체성이 녹는 도시 환경을 버틸 유일한 적격자가 히로인이다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-010",
+      "source": "lore-managers",
+      "target": "lore-central-facility",
+      "type": "requires",
+      "label": "코드분산",
+      "note": "관리자 4명이 나눠 가진 입장 코드가 있어야 통제 기관에 진입한다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-011",
+      "source": "lore-food-manager",
+      "target": "lore-managers",
+      "type": "belongs_to",
+      "label": "첫관문",
+      "note": "식량 생산 관리자는 4인 관리자 중 확정된 첫 보스다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-012",
+      "source": "lore-central-facility",
+      "target": "lore-namelessness",
+      "type": "causes",
+      "label": "원인소재",
+      "note": "무명 현상의 원인이 통제 기관에 자리하며 제거 대상이다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-013",
+      "source": "lore-father",
+      "target": "lore-central-facility",
+      "type": "located_in",
+      "label": "최종보스",
+      "note": "아버지가 중앙 관리자로 통제 기관 최종 지점에 있다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-014",
+      "source": "lore-triple-concealment",
+      "target": "lore-rooftop-reveal",
+      "type": "hides",
+      "label": "은폐유지",
+      "note": "세 주체의 침묵이 아버지 생존이라는 진실을 옥상 반전 전까지 감춘다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-015",
+      "source": "lore-father",
+      "target": "lore-triple-concealment",
+      "type": "belongs_to",
+      "label": "애정·비겁",
+      "note": "아버지의 침묵이 삼중 은폐의 한 축이다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-016",
+      "source": "lore-military",
+      "target": "lore-triple-concealment",
+      "type": "belongs_to",
+      "label": "효용은폐",
+      "note": "군의 이익 기반 침묵이 삼중 은폐의 한 축이다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-017",
+      "source": "lore-managers",
+      "target": "lore-triple-concealment",
+      "type": "belongs_to",
+      "label": "무력·누출",
+      "note": "관리자의 무력 기반 침묵이 삼중 은폐의 축이자 유일하게 새는 밸브다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-018",
+      "source": "lore-managers",
+      "target": "lore-rooftop-reveal",
+      "type": "reveals",
+      "label": "진실누출",
+      "note": "관리자가 코드를 넘기며 흘리는 조각이 옥상 반전을 예비한다. 공개 시점은 후반으로 통제된다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-019",
+      "source": "lore-player-drone",
+      "target": "lore-heroine",
+      "type": "hides",
+      "label": "완충재",
+      "note": "가짜 복사체가 딸을 위로하는 동시에 진짜 아버지를 못 찾게 막는다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-020",
+      "source": "lore-father",
+      "target": "lore-player-drone",
+      "type": "causes",
+      "label": "구원자장치",
+      "note": "아버지가 딸을 위해 남긴 장치의 자리에 플레이어가 앉는다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-021",
+      "source": "lore-rooftop-reveal",
+      "target": "lore-player-drone",
+      "type": "reveals",
+      "label": "정체폭로",
+      "note": "옥상에서 플레이어가 아버지의 복사체가 아님이 드러난다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-022",
+      "source": "lore-choice-axis",
+      "target": "lore-rooftop-reveal",
+      "type": "results_in",
+      "label": "무게결정",
+      "note": "플레이어의 착취/연민 행로가 옥상 반전에서 같은 대사의 무게를 바꾼다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-023",
+      "source": "lore-choice-axis",
+      "target": "lore-heroine",
+      "type": "results_in",
+      "label": "정신궤적",
+      "note": "관리자 관문마다의 선택이 히로인의 붕괴 혹은 성장으로 새겨진다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-024",
+      "source": "lore-managers",
+      "target": "lore-heroine",
+      "type": "symbolizes",
+      "label": "가능한미래",
+      "note": "연민을 품고도 무력에 안착한 관리자들이 히로인의 가능한 미래를 비춘다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-025",
+      "source": "lore-heroine-origin-clue",
+      "target": "lore-heroine",
+      "type": "reveals",
+      "label": "기원회수",
+      "note": "초반에 심은 '어머니=소재' 떡밥이 히로인의 복제체 진상으로 회수된다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-026",
+      "source": "lore-mother",
+      "target": "lore-heroine",
+      "type": "causes",
+      "label": "복제기원",
+      "note": "아내의 사체에서 건진 아이의 유전자 복제가 히로인의 기원이다. 자료상 암시된다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-027",
+      "source": "lore-reprint",
+      "target": "lore-cannot-stop",
+      "type": "symbolizes",
+      "label": "멈추지못함",
+      "note": "재출력이 '멈추지 못하는 것들' 테마의 핵심 사례다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-028",
+      "source": "lore-food-manager",
+      "target": "lore-cannot-stop",
+      "type": "symbolizes",
+      "label": "강박생산",
+      "note": "붕괴 후에도 멈추지 못하는 식량 생산이 테마의 대표 사례다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-029",
+      "source": "lore-father",
+      "target": "lore-cannot-stop",
+      "type": "symbolizes",
+      "label": "죽지못함",
+      "note": "죽는 데 실패한 아버지가 '멈추지 못함'의 정점이다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-030",
+      "source": "lore-cannot-stop",
+      "target": "lore-compassion-question",
+      "type": "repeats",
+      "label": "코다되감기",
+      "note": "'사랑만은 멈출 수 있는가'가 근본 질문으로 되감긴다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-031",
+      "source": "lore-choice-axis",
+      "target": "lore-compassion-question",
+      "type": "symbolizes",
+      "label": "주제구현",
+      "note": "착취/연민 분기가 근본 주제를 게임플레이로 구현한다.",
+      "strength": 3
+    },
+    {
+      "id": "lore-edge-032",
+      "source": "lore-military",
+      "target": "lore-compassion-question",
+      "type": "conflicts_with",
+      "label": "효용대연민",
+      "note": "군의 순수 효용 논리가 연민 주제와 정면으로 충돌하며, 자본·효용이 신이 된 세계를 대변한다.",
+      "strength": 2
+    },
+    {
+      "id": "lore-edge-033",
+      "source": "lore-heroine",
+      "target": "lore-player-drone",
+      "type": "conflicts_with",
+      "label": "믿음대진실",
+      "note": "히로인은 플레이어를 아버지 복사체로 믿지만 실제로는 아니라서, 관계 전체가 거짓 위에 선 긴장을 만든다.",
+      "strength": 3
+    }
+  ]
+}
