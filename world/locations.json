@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "meta": { "startRoomId": "start", "startSlot": 0, "slots": ["아침", "낮", "저녁", "밤"] },
+  "rooms": [
+    {
+      "id": "start",
+      "x": 0,
+      "y": 1,
+      "name": "회수 지점",
+      "code": "HOME",
+      "kind": "safe",
+      "desc": "외곽 진입로의 임시 거점. 관제 신호가 가장 또렷하게 닿는다.",
+      "arrival": [
+        "관제 화면이 회수 지점 좌표를 다시 잡는다.",
+        "바람에 안테나가 운다. 신호는 아직 또렷하다."
+      ],
+      "actions": [
+        {
+          "id": "start-log",
+          "label": "통신 기록 확인",
+          "type": "scene",
+          "scene": {
+            "lines": [
+              "단말이 지난 교신 기록을 되감는다.",
+              "“……아빠, 듣고 있어요? 여기 바람 소리가 이상해요.”"
+            ],
+            "choices": [
+              {
+                "text": "기록을 끝까지 듣는다",
+                "effects": { "hp": 0, "mind": -3, "parts": 0, "power": 0, "clue": 1 },
+                "buffs": [{ "op": "grant", "id": "menhera", "stacks": 1 }],
+                "result": "잡음 사이에서 좌표 조각을 받아 적었다. 목소리가 머리에서 떠나지 않는다."
+              },
+              {
+                "text": "재생을 멈춘다",
+                "effects": { "hp": 0, "mind": 2, "parts": 0, "power": 0, "clue": 0 },
+                "result": "심호흡. 지금은 앞으로 갈 궁리만 한다."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "safe",
+      "x": 1,
+      "y": 1,
+      "name": "창고",
+      "code": "창고",
+      "kind": "safe",
+      "desc": "침수선 위에 남은 물류 창고. 선반 대부분은 비었지만 손 닿는 곳은 남아 있다.",
+      "arrival": [
+        "셔터 틈으로 아이가 미끄러져 들어간다.",
+        "젖은 골판지 냄새. 선반 그림자 사이로 렌즈가 초점을 맞춘다."
+      ],
+      "actions": [
+        {
+          "id": "safe-shelf",
+          "label": "선반 뒤지기",
+          "type": "scene",
+          "scene": {
+            "lines": ["선반 안쪽, 방수포에 싸인 상자가 손에 걸린다."],
+            "choices": [
+              {
+                "text": "겉에 있는 것만 챙긴다",
+                "effects": { "hp": 0, "mind": 0, "parts": 2, "power": 0, "clue": 0 },
+                "result": "부품 몇 점. 손은 다치지 않았다."
+              },
+              {
+                "text": "안쪽까지 손을 뻗는다",
+                "effects": { "hp": -2, "mind": -4, "parts": 4, "power": 1, "clue": 0 },
+                "result": "날카로운 모서리에 긁혔지만 수확이 크다."
+              }
+            ]
+          }
+        },
+        {
+          "id": "safe-drone",
+          "label": "경비 드론 제압",
+          "type": "combat",
+          "win": {
+            "effects": { "hp": 0, "mind": -4, "parts": 3, "power": 6, "clue": 0 },
+            "result": "드론이 멎었다. 코어에서 전력 셀을 뽑아냈다."
+          }
+        }
+      ]
+    }
+  ],
+  "npcs": [
+    {
+      "id": "npc-scav",
+      "name": "고물상 노인",
+      "desc": "침수 구역을 돌며 고철을 줍는 노인. 관제 채널 밖의 소문에 밝다.",
+      "schedule": { "0": "safe", "1": "safe", "2": "start", "3": null },
+      "actions": [
+        {
+          "id": "scav-talk",
+          "label": "말 걸기",
+          "type": "scene",
+          "scene": {
+            "lines": [
+              "노인은 고철 더미에서 눈을 떼지 않는다.",
+              "“관제탑 아이로구나. 여긴 낮에도 조용하지 않아.”"
+            ],
+            "choices": [
+              {
+                "text": "구역 소식을 묻는다",
+                "effects": { "hp": 0, "mind": 0, "parts": 0, "power": 0, "clue": 1 },
+                "result": "“동쪽 격벽 너머, 밤엔 불빛이 돈다더라.”"
+              },
+              {
+                "text": "부품을 나눠 준다",
+                "effects": { "hp": 0, "mind": 3, "parts": -1, "power": 0, "clue": 0 },
+                "buffs": [{ "op": "remove", "id": "menhera", "stacks": null }],
+                "result": "노인이 처음으로 웃었다. 얽힌 마음이 조금 풀린다."
+              }
+            ]
+          },
+          "sceneBySlot": {
+            "2": {
+              "lines": [
+                "저녁, 노인은 회수 지점 근처까지 내려와 있다.",
+                "“해 지기 전엔 거처로 돌아가라. 밤엔 나도 안 다닌다.”"
+              ],
+              "choices": [
+                {
+                  "text": "왜 밤을 피하냐고 묻는다",
+                  "effects": { "hp": 0, "mind": -2, "parts": 0, "power": 0, "clue": 1 },
+                  "result": "“밤에 도는 건 드론만이 아니야.” 노인의 목소리가 낮아졌다."
+                },
+                {
+                  "text": "고개만 끄덕인다",
+                  "effects": { "hp": 0, "mind": 1, "parts": 0, "power": 0, "clue": 0 },
+                  "result": "노인은 어둠 속으로 사라졌다."
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

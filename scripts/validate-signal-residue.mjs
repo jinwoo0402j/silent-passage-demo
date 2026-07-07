@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,323 +11,476 @@ require(path.join(root, "signal-residue.js"));
 const api = globalThis.SignalResidue;
 assert.ok(api, "SignalResidue API should exist");
 
-const WIN = { rng: () => 0 };        // 판정 0 → 항상 성공
-const LOSE = { rng: () => 0.999 };   // 판정 99 → 항상 실패
-
-// ── 구조 / 인접 ─────────────────────────────────────────────────────────
-assert.equal(api.ROOMS.filter(Boolean).length, 7);
-assert.equal(api.isAdjacent(api.roomById("combat"), api.roomById("locked")), true);
-assert.equal(api.isAdjacent(api.roomById("start"), api.roomById("memory")), false);
-
-// ── 타일은 '무엇이 있는가'만 말한다 — 결과 단어(전투/적대/위험/안전) 금지 ──
-assert.equal(api.roomById("combat").code, "드론", "combat tile names the entity (드론), not an outcome");
-assert.equal(api.roomById("safe").code, "창고", "safe tile names the object (창고), not an outcome");
-assert.equal(api.roomById("safe").name, "창고", "safe room name drops the outcome adjective (안전)");
-const OUTCOME_WORDS = ["전투", "적대", "위험", "안전"];
-for (const room of api.ROOMS.filter(Boolean)) {
-  for (const word of OUTCOME_WORDS) {
-    assert.ok(!room.code.includes(word), `room ${room.id} code must not contain outcome word "${word}"`);
-    assert.ok(!room.name.includes(word), `room ${room.id} name must not contain outcome word "${word}"`);
-  }
+function resetWorld() {
+  api.setWorld(api.normalizeWorld(api.DEFAULT_WORLD).world, "embedded");
 }
 
+// ── 월드 정규화 ─────────────────────────────────────────────────────────
+{
+  const n = api.normalizeWorld(api.DEFAULT_WORLD);
+  assert.equal(n.ok, true, "DEFAULT_WORLD normalizes ok");
+  assert.equal(n.errors.length, 0, "DEFAULT_WORLD has no normalization warnings");
+
+  assert.equal(api.normalizeWorld(null).ok, false, "null world fails");
+  assert.equal(api.normalizeWorld({ rooms: [] }).ok, false, "empty rooms fails");
+  assert.equal(
+    api.normalizeWorld({ rooms: [{ id: "a", x: 0, y: 0 }] }).ok, false,
+    "missing startRoomId fails"
+  );
+  assert.equal(
+    api.normalizeWorld({
+      meta: { startRoomId: "a" },
+      rooms: [{ id: "a", x: 0, y: 0 }, { id: "a", x: 1, y: 0 }]
+    }).ok, false,
+    "duplicate room id fails"
+  );
+  assert.equal(
+    api.normalizeWorld({
+      meta: { startRoomId: "a" },
+      rooms: [{ id: "a", x: 0, y: 0 }, { id: "b", x: 0, y: 0 }]
+    }).ok, false,
+    "coordinate overlap fails"
+  );
+  assert.equal(
+    api.normalizeWorld({
+      meta: { startRoomId: "a" },
+      rooms: [{ id: "a", x: -1, y: 0 }]
+    }).ok, false,
+    "negative coords fail"
+  );
+
+  // 소프트 보정: 스케줄 불량 참조 → null + errors, 무선택지 장면 → 확인 주입, 효과 강제.
+  const soft = api.normalizeWorld({
+    meta: { startRoomId: "a", startSlot: 99 },
+    rooms: [{
+      id: "a", x: 0, y: 0,
+      actions: [{ label: "조사", type: "scene", scene: { lines: ["줄"], choices: [] } }]
+    }],
+    npcs: [{
+      id: "n1",
+      schedule: { "0": "ghost-room", "1": "a" },
+      actions: [{ id: "t", label: "말", type: "scene",
+        scene: { lines: [], choices: [{ text: "x", effects: { hp: "3", junk: 9 } }] } }]
+    }]
+  });
+  assert.equal(soft.ok, true, "soft issues still normalize ok");
+  assert.ok(soft.errors.length >= 3, "soft issues are recorded");
+  assert.equal(soft.world.meta.startSlot, 0, "out-of-range startSlot coerced to 0");
+  assert.equal(soft.world.npcs[0].schedule["0"], null, "broken schedule ref coerced to null");
+  assert.equal(soft.world.npcs[0].schedule["1"], "a", "valid schedule ref kept");
+  const roomAction = soft.world.rooms[0].actions[0];
+  assert.equal(roomAction.scene.choices.length, 1, "choice-less scene gets a default choice");
+  assert.equal(roomAction.scene.choices[0].text, "확인");
+  const npcChoice = soft.world.npcs[0].actions[0].scene.choices[0];
+  assert.equal(npcChoice.effects.hp, 3, "string effect coerced to number");
+  assert.equal("junk" in npcChoice.effects, false, "unknown effect key dropped");
+  assert.deepEqual(Object.keys(npcChoice.effects).sort(), ["clue", "hp", "mind", "parts", "power"],
+    "effects always carry the 5 keys");
+}
+
+// ── 정규화 보정: 중복 행동 id / 불량 kind ────────────────────────────────
+{
+  const fixed = api.normalizeWorld({
+    meta: { startRoomId: "a" },
+    rooms: [{
+      id: "a", x: 0, y: 0, kind: "bad kind!",
+      actions: [
+        { id: "dup", label: "일", type: "scene", scene: { lines: [], choices: [] } },
+        { id: "dup", label: "이", type: "scene", scene: { lines: [], choices: [] } }
+      ]
+    }]
+  });
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.world.rooms[0].kind, "safe", "invalid kind coerced to safe (CSS class safety)");
+  const ids = fixed.world.rooms[0].actions.map((a) => a.id);
+  assert.deepEqual(ids, ["dup", "dup-2"], "duplicate action ids get suffixed so both stay reachable");
+  assert.ok(fixed.errors.some((e) => e.includes("중복 행동 id")), "dedupe is recorded");
+}
+
+// ── 내장 월드 ↔ 배포 파일 동일성 ─────────────────────────────────────────
+{
+  const fileRaw = JSON.parse(readFileSync(path.join(root, "world", "locations.json"), "utf8"));
+  const fromFile = api.normalizeWorld(fileRaw);
+  assert.equal(fromFile.ok, true, "world/locations.json normalizes ok");
+  assert.deepEqual(fromFile.world, api.normalizeWorld(api.DEFAULT_WORLD).world,
+    "world/locations.json must stay content-identical to DEFAULT_WORLD");
+}
+
+// ── 구조 / 초기 상태 ─────────────────────────────────────────────────────
+resetWorld();
+assert.equal(api.getWorld().rooms.length, 2, "only start + safe remain");
+assert.equal(api.isAdjacent(api.roomById("start"), api.roomById("safe")), true);
+
 const initial = api.createState();
+assert.equal(initial.currentId, "start");
+assert.equal(initial.day, 1);
+assert.equal(initial.slot, 0);
 assert.equal(initial.integrity, 100, "HP starts at 100");
 assert.equal(initial.stability, 82, "정신력 starts at 82");
-assert.equal(initial.pending, null);
-assert.equal(initial.rightArm, 100, "right arm starts at 100");
-assert.equal(initial.statusEvent, null, "status event starts empty");
+assert.deepEqual(initial.loot, { parts: 0, power: 0, clue: 0 });
+assert.equal(initial.scene, null);
+assert.equal(initial.location, null, "boot starts on the grid, not inside a location");
+assert.equal(initial.statusEvent, null);
 
-// ── 딸 상태판: 초상화/오른팔 판정 순수 헬퍼 ─────────────────────────────
-assert.equal(api.getPortraitKey(initial, 0), "normal", "healthy daughter status uses normal portrait");
-const anxiousStatus = api.clone(initial);
-anxiousStatus.stability = 54;
-assert.equal(api.getPortraitKey(anxiousStatus, 0), "anxious", "mental threshold selects anxious portrait");
-const hurtStatus = api.clone(initial);
-hurtStatus.integrity = 69;
-assert.equal(api.getPortraitKey(hurtStatus, 0), "hurt", "body threshold selects hurt portrait");
-const armHurtStatus = api.clone(initial);
-armHurtStatus.rightArm = 69;
-assert.equal(api.getPortraitKey(armHurtStatus, 0), "hurt", "right arm threshold also selects hurt portrait");
-const combinedStatus = api.clone(initial);
-combinedStatus.stability = 54;
-combinedStatus.rightArm = 69;
-assert.equal(api.getPortraitKey(combinedStatus, 0), "combined", "mental+physical thresholds select combined portrait");
-const eventStatus = api.clone(initial);
-eventStatus.statusEvent = { portraitKey: "hurt", until: 1600 };
-assert.equal(api.getPortraitKey(eventStatus, 800), "hurt", "recent status event overrides threshold portrait");
-assert.equal(api.getPortraitKey(eventStatus, 1601), "normal", "expired status event falls back to thresholds");
-assert.equal(api.getRightArmStage(100).key, "stable");
-assert.equal(api.getRightArmStage(69).key, "strained");
-assert.equal(api.getRightArmStage(39).key, "critical");
-assert.equal(api.getRightArmStage(0).key, "offline");
-const armDirectDamage = api.clone(initial);
-api.applyRightArmDamage(armDirectDamage, 10, "force", 0);
-assert.equal(armDirectDamage.rightArm, 90, "applyRightArmDamage subtracts the requested amount");
-assert.equal(armDirectDamage.statusEvent.portraitKey, "combined", "forced arm damage queues combined event portrait");
-assert.equal(api.getDaughterStatus(armDirectDamage, 800).rightArmStage.key, "stable", "status helper exposes right arm stage");
+// ── 대사 판별(타이핑 연출 대상) — 여는 따옴표 시작 = 대사, 지문 = 즉시 표시 ──
+assert.equal(api.isDialogueLine("“……아빠, 듣고 있어요?”"), true, "curly-quote line is speech");
+assert.equal(api.isDialogueLine('"큰따옴표 대사"'), true, "straight-quote line is speech");
+assert.equal(api.isDialogueLine("「기록된 문장」"), true, "corner-bracket line is speech");
+assert.equal(api.isDialogueLine("단말이 지난 교신 기록을 되감는다."), false, "narration is not speech");
+assert.equal(api.isDialogueLine("  “공백 뒤 따옴표”"), true, "leading whitespace is trimmed");
 
-// ── 선택지 + 성공 확률 ──────────────────────────────────────────────────
-const combatChoices = api.chances(initial, "combat");
-assert.deepEqual(combatChoices.map((c) => c.id), ["careful", "push", "force"], "3 choices on a normal room");
-assert.equal(combatChoices.find((c) => c.id === "careful").chance, 74, "careful raises the odds");
-assert.equal(combatChoices.find((c) => c.id === "push").chance, 58, "push is the base danger chance");
-assert.equal(combatChoices.find((c) => c.id === "force").chance, 70, "force (착취) raises the odds too");
+// 도착 연출을 소진해 허브까지 진행.
+function toHub(s) {
+  while (s.location && s.location.phase === "arrival") s = api.simulateAdvanceLocation(s);
+  return s;
+}
+// 허브에서 나가 격자로 복귀(도착 연출이 남아 있으면 먼저 소진).
+function backToGrid(s) {
+  return api.simulateExitLocation(toHub(s));
+}
 
-const lockChoices = api.chances(initial, "locked");
-assert.equal(lockChoices.length, 1, "잠긴 격벽 offers only one choice");
-assert.equal(lockChoices[0].id, "force");
-assert.equal(lockChoices[0].label, "강제 개방");
-
-const shaken = api.clone(initial); shaken.stability = 20;
-assert.equal(api.chances(shaken, "combat").find((c) => c.id === "push").chance, 46, "low 정신력 lowers odds (fear)");
-
-// ── 방향키 = 즉시 이동, 진입한 방은 선택지 대기(아직 미해결) ──────────────
+// ── 이동 = 시간 1슬롯, 진입 즉시 visited + 장소 씬 ───────────────────────
 const atSafe = api.simulateStep(initial, 1, 0);
 assert.equal(atSafe.currentId, "safe", "arrow moves in immediately");
-assert.ok(atSafe.pending && atSafe.pending.roomId === "safe", "entered room presents choices");
-assert.equal(atSafe.visited.includes("safe"), false, "room is not resolved until a choice is made");
+assert.equal(atSafe.slot, 1, "moving costs one slot");
+assert.equal(atSafe.visited.includes("safe"), true, "room is visited on entry");
+assert.equal(atSafe.blocked, false);
+const atSafeHub = toHub(atSafe);
 
-// 마우스 클릭 이동도 동일한 결과.
+// 마우스 클릭 이동도 동일.
 assert.equal(api.simulateMoveTo(initial, "safe").currentId, "safe");
+assert.equal(api.simulateMoveTo(initial, "safe").slot, 1, "click move also costs a slot");
 
-// 도달 불가 방향은 차단.
-const blocked = api.simulateStep(initial, 0, -1); // (0,1) 위 = null
+// 도달 불가 방향은 차단(시간 소모 없음).
+const blocked = api.simulateStep(initial, 0, -1);
 assert.equal(blocked.currentId, "start");
 assert.equal(blocked.blocked, true);
-assert.equal(api.simulateMoveTo(initial, "combat").currentId, "start", "cannot click a non-adjacent room");
+assert.equal(blocked.slot, 0, "blocked move costs no time");
 
-// ── 선택지 확정 → 판정 (조심히 성공) ────────────────────────────────────
-const careful = api.simulateChoose(atSafe, "careful", WIN);
-assert.equal(careful.lastEvent.success, true);
-assert.equal(careful.visited.includes("safe"), true, "resolving marks the room visited");
-assert.equal(careful.pending, null);
-assert.equal(careful.pendingLoot.parts, 2, "careful yields a reduced reward (x0.6)");
-assert.equal(careful.integrity, 99);
-assert.equal(careful.stability, 81);
-assert.equal(careful.trust, 66, "careful (연민) raises trust");
+// 날짜 롤오버: 슬롯 4개를 넘기면 다음 날 아침. (이동마다 장소 씬을 나가야 다음 이동 가능)
+{
+  let s = api.createState();
+  for (let i = 0; i < 4; i += 1) s = backToGrid(api.simulateStep(s, i % 2 === 0 ? 1 : -1, 0));
+  assert.equal(s.day, 2, "after 4 slot-costing moves a new day starts");
+  assert.equal(s.slot, 0);
+  assert.ok(s.log.some((line) => line.includes("2일차")), "day rollover is logged");
+}
 
-// 진입 + 선택을 한 번에(방향키 후 확정).
-const oneShot = api.simulateStep(initial, 1, 0, { choice: "careful", rng: () => 0 });
-assert.equal(oneShot.currentId, "safe");
-assert.equal(oneShot.pendingLoot.parts, 2);
+// ── 장소 씬: 이동 → 도착 연출 → 허브 → 나가기 ───────────────────────────
+{
+  // arrival 정규화: 빈/비문자 줄 제거, 필드 없으면 [].
+  const arr = api.normalizeWorld({
+    meta: { startRoomId: "a" },
+    rooms: [{ id: "a", x: 0, y: 0, arrival: ["한 줄", 3, ""] }, { id: "b", x: 1, y: 0 }]
+  });
+  assert.equal(arr.ok, true);
+  assert.deepEqual(arr.world.rooms[0].arrival, ["한 줄"], "arrival keeps only non-empty strings");
+  assert.deepEqual(arr.world.rooms[1].arrival, [], "missing arrival normalizes to []");
 
-// ── 강제 명령(착취): 성공률·보상↑, 정신력·신뢰 급감, 윤리 오염 ───────────
-// (드론 방이 아닌 방에서 강제 = 즉시 판정 경로 그대로.)
-const atRare = api.clone(careful);
-Object.assign(atRare, { currentId: "rare", visited: ["start", "safe", "combat", "power"], pending: { roomId: "rare" } });
-const forced = api.simulateChoose(atRare, "force", WIN);
-assert.equal(forced.forced, 1);
-assert.equal(forced.ethics, 13, "forcing contaminates ethics");
-assert.equal(forced.trust, 57, "forcing costs the child's trust (-9)");
-assert.equal(forced.mode, "grid", "forcing a non-combat room resolves instantly (no combat)");
-assert.ok(forced.pendingLoot.parts > careful.pendingLoot.parts, "forcing yields the big reward");
-assert.equal(forced.rightArm, 90, "force command costs right arm output by 10");
-assert.equal(forced.lastEvent.rightArm, 10, "force result records right arm damage");
+  // 진입 = 도착 연출(arrival) 스냅샷.
+  assert.ok(atSafe.location, "entering a room opens the location scene");
+  assert.equal(atSafe.location.roomId, "safe");
+  assert.equal(atSafe.location.phase, "arrival");
+  assert.equal(atSafe.location.lines.length, 2, "safe room has 2 arrival lines");
+  assert.equal(atSafe.location.lineIndex, 0);
 
-// ── 실패 시 HP 0 → 신체 붕괴(2단계: 재출력 대기) ────────────────────────
-// (즉시 판정 경로 확인은 드론 아닌 방으로. 전투 중 붕괴는 아래 별도.)
-const lowHp = api.clone(initial);
-Object.assign(lowHp, { currentId: "rare", visited: ["start", "safe"], integrity: 8, stability: 70, pending: { roomId: "rare" } });
-const bodyCollapse = api.simulateChoose(lowHp, "push", LOSE); // HP 크게 감소
-assert.equal(bodyCollapse.collapseType, "body", "HP<=0 is 신체 붕괴");
-assert.equal(bodyCollapse.gameOver, true, "붕괴는 gameOver=true 로 재출력 대기");
-assert.equal(bodyCollapse.gameOverReason, "body");
-assert.equal(bodyCollapse.reprints, 0, "재출력은 Z 입력(reprint) 전까진 일어나지 않는다");
-assert.equal(bodyCollapse.mode, "grid", "붕괴 시 mode 정리");
-assert.equal(bodyCollapse.lastEvent.collapsed, true, "collapse marks lastEvent so the result panel is suppressed");
+  // 도착 연출 중엔 행동 시작·나가기 불가.
+  const early = api.simulateAction(atSafe, { npcId: null, actionId: "safe-shelf" });
+  assert.equal(early.scene, null, "cannot start actions during arrival");
+  assert.ok(api.simulateExitLocation(atSafe).location, "cannot exit during arrival");
 
-// 붕괴 후 Z → 재출력: 기존 escalation 수치·의미 동일. 맵 유지, HOME 복귀.
-const reprinted = api.simulateReprint(bodyCollapse);
-assert.equal(reprinted.reprints, 1);
-assert.equal(reprinted.integrity, 94, "HP recovery cap after 1 re-print (100 - 6)");
-assert.equal(reprinted.stability, 75, "정신력 recovery cap after 1 re-print (90 - 15)");
-assert.equal(reprinted.rightArm, 94, "right arm recovers to the same cap as HP after re-print");
-assert.equal(reprinted.statusEvent, null, "re-print clears transient status portrait event");
-assert.equal(reprinted.gameOver, false, "reprint clears gameOver");
-assert.equal(reprinted.currentId, "start", "reprint returns to 회수 지점");
-assert.deepEqual(reprinted.visited, ["start"], "reprint resets progress");
-assert.equal(reprinted.mode, "grid");
-assert.equal(reprinted.extracted, false, "re-print continues the run");
+  // Z 진행 — 시간 소모 없음, 마지막 줄을 넘기면 허브.
+  let s = api.simulateAdvanceLocation(atSafe);
+  assert.equal(s.location.phase, "arrival");
+  assert.equal(s.location.lineIndex, 1);
+  s = api.simulateAdvanceLocation(s);
+  assert.equal(s.location.phase, "hub", "past last arrival line → hub");
+  assert.equal(s.slot, atSafe.slot, "arrival advance costs no time");
 
-// ── 실패 시 정신력 0 → 자아 붕괴(2단계) → Z 재출력 ──────────────────────
-const lowMind = api.clone(initial);
-Object.assign(lowMind, { currentId: "memory", visited: ["start", "safe"], integrity: 80, stability: 15, pending: { roomId: "memory" } });
-const mindCollapse = api.simulateChoose(lowMind, "push", LOSE);
-assert.equal(mindCollapse.collapseType, "mind", "정신력<=0 is 자아 붕괴");
-assert.equal(mindCollapse.gameOver, true);
-assert.equal(mindCollapse.gameOverReason, "mind");
-assert.equal(mindCollapse.reprints, 0, "no reprint until Z");
-const mindReprinted = api.simulateReprint(mindCollapse);
-assert.equal(mindReprinted.reprints, 1);
-assert.equal(mindReprinted.stability, 75);
+  // 체류 중 이동 잠금(시간 소모 없음).
+  const stuck = api.simulateStep(s, -1, 0);
+  assert.equal(stuck.currentId, "safe");
+  assert.equal(stuck.blocked, true);
+  assert.equal(stuck.slot, s.slot, "blocked move in location costs no time");
 
-// ── 재출력 한계 초과 → 자아 소실 (진짜 종료) ───────────────────────────
-const brink = api.clone(initial);
-Object.assign(brink, { currentId: "memory", visited: ["start", "safe"], integrity: 80, stability: 10, reprints: 5, pending: { roomId: "memory" } });
-const brinkCollapse = api.simulateChoose(brink, "push", LOSE);
-assert.equal(brinkCollapse.gameOver, true, "붕괴 표시 먼저");
-const lost = api.simulateReprint(brinkCollapse);
-assert.equal(lost.reprints, 6);
-assert.equal(lost.lost, true, "정신력 cap hits 0 → 자아 소실");
-assert.equal(lost.extracted, true);
-assert.equal(lost.gameOver, false, "자아 소실은 종료 상태(gameOver 아님)");
+  // 나가기 = 격자 복귀, 시간 소모 없음.
+  const out = api.simulateExitLocation(s);
+  assert.equal(out.location, null, "exit returns to the grid");
+  assert.equal(out.slot, s.slot, "exit costs no time");
+  assert.equal(out.currentId, "safe");
 
-// ── 선택 전에는 다음 칸으로 이동할 수 없다 ──────────────────────────────
-const stuck = api.simulateStep(atSafe, 0, -1); // safe(pending)에서 이동 시도
-assert.equal(stuck.currentId, "safe", "cannot move on until a choice is made");
-assert.equal(stuck.blocked, true);
-assert.equal(api.simulateMoveTo(atSafe, "memory").currentId, "safe", "clicking another room is also locked while pending");
-// 선택을 확정하면 이동이 풀린다.
-const freed = api.simulateStep(api.simulateChoose(atSafe, "careful", WIN), 0, -1); // safe 해결 후 memory 로
-assert.equal(freed.currentId, "memory", "resolving the choice unlocks movement");
+  // 격자에서 재입장(무료) — 연출 생략, 허브 직행.
+  const back = api.simulateEnterLocation(out);
+  assert.equal(back.location.phase, "hub", "re-entry skips arrival");
+  assert.equal(back.slot, out.slot, "re-entry costs no time");
 
-// ── 안개 공개: 진입한 방을 해결하기 전엔 이웃이 가려진다 ─────────────────
-// 시작(HOME, 미대기): 첫 이동 대상(safe)은 보이고, 먼 방(combat)은 가려짐.
-assert.equal(api.isRevealed(initial, "start"), true, "HOME(current) is revealed");
-assert.equal(api.isRevealed(initial, "safe"), true, "first move target is revealed at start (HOME has no pending)");
-assert.equal(api.isRevealed(initial, "combat"), false, "a far cell stays fogged at start");
+  // arrival 없는 방은 desc 한 줄 폴백; 둘 다 없으면 즉시 허브.
+  const bare = api.normalizeWorld({
+    meta: { startRoomId: "a", slots: ["아침", "낮", "저녁", "밤"] },
+    rooms: [{ id: "a", x: 0, y: 0 }, { id: "b", x: 1, y: 0, desc: "설명 한 줄" }]
+  });
+  assert.equal(bare.ok, true);
+  api.setWorld(bare.world);
+  const s0 = api.createState();
+  const atB = api.simulateStep(s0, 1, 0);
+  assert.equal(atB.location.phase, "arrival", "desc-only room still plays arrival");
+  assert.deepEqual(atB.location.lines, ["설명 한 줄"], "desc fallback is a single line");
+  const backA = api.simulateStep(api.simulateExitLocation(api.simulateAdvanceLocation(atB)), -1, 0);
+  assert.equal(backA.location.phase, "hub", "no arrival + no desc → hub immediately");
+  resetWorld();
+}
 
-// safe 진입(대기, 선택 전): 현재+방문만 공개, 미방문 이웃은 가려짐.
-assert.equal(api.isRevealed(atSafe, "safe"), true, "current room is revealed while pending");
-assert.equal(api.isRevealed(atSafe, "start"), true, "visited HOME stays revealed while pending");
-assert.equal(api.isRevealed(atSafe, "memory"), false, "neighbor hidden while the room is unresolved");
-assert.equal(api.isRevealed(atSafe, "combat"), false, "neighbor hidden while the room is unresolved");
+// ── 허브 체류: 연속 상호작용 · NPC 스케줄 갱신 · 날짜 롤오버 ──────────────
+{
+  // atSafeHub: 창고 · 낮(slot 1) — 노인 있음. 상호작용이 슬롯을 넘기면 노인은 start 로 이동.
+  let s = api.simulateAction(atSafeHub, { npcId: "npc-scav", actionId: "scav-talk" });
+  s = api.simulateAdvanceScene(s);
+  s = api.simulateAdvanceScene(s);
+  s = api.simulateSceneChoice(s, 0);
+  s = api.simulateCloseScene(s);
+  assert.ok(s.location && s.location.phase === "hub", "closing a scene returns to the hub");
+  assert.ok(s.lastResult, "hub keeps the last result");
+  assert.deepEqual(api.availableActions(s).map((a) => a.actionId), ["safe-shelf", "safe-drone"],
+    "NPC who left this slot disappears from the hub");
+  const gone = api.simulateAction(s, { npcId: "npc-scav", actionId: "scav-talk" });
+  assert.equal(gone.scene, null, "cannot start an action on a departed NPC");
 
-// safe 해결 후: 이웃이 드러난다.
-const resolved = api.simulateChoose(atSafe, "careful", { rng: () => 0 });
-assert.equal(resolved.pending, null, "resolving clears pending");
-assert.equal(api.isRevealed(resolved, "memory"), true, "neighbor revealed once the room is resolved");
-assert.equal(api.isRevealed(resolved, "combat"), true, "neighbor revealed once the room is resolved");
+  // 같은 체류에서 두 번째 상호작용 즉시 가능. 나가기는 lastResult 를 지우지 않는다.
+  const again = api.simulateAction(s, { npcId: null, actionId: "safe-shelf" });
+  assert.ok(again.scene, "second interaction starts without leaving");
+  const left = api.simulateExitLocation(s);
+  assert.ok(left.lastResult, "exit keeps the result panel");
 
-// ── 결과판: lastEvent 가 상황별 대사·보상을 함께 담는다 ─────────────────
-const safeRoom = api.roomById("safe");
+  // 허브에서 슬롯을 계속 소모하면 날짜가 넘어간다(체류 유지).
+  let d = api.clone(atSafeHub);
+  for (let i = 0; i < 3; i += 1) {
+    d = api.simulateAction(d, { npcId: null, actionId: "safe-shelf" });
+    d = api.simulateAdvanceScene(d);
+    d = api.simulateSceneChoice(d, 0);
+    d = api.simulateCloseScene(d);
+  }
+  assert.equal(d.day, 2, "hub interactions roll the day over");
+  assert.ok(d.location && d.location.phase === "hub", "still in the hub after rollover");
+}
 
-// 성공(조심히) → success 버킷 대사 + 성공 보상.
-const safeWin = api.simulateChoose(atSafe, "careful", WIN);
-assert.equal(safeWin.lastEvent.success, true);
-assert.equal(safeWin.lastEvent.line, safeRoom.lines.success, "success picks the success line");
-assert.deepEqual(safeWin.lastEvent.reward, safeRoom.reward, "success carries the room reward (자리표시)");
+// ── 안개 공개: 현재 / 방문 / 인접 ────────────────────────────────────────
+{
+  const wide = api.normalizeWorld({
+    meta: { startRoomId: "a", slots: ["아침", "낮", "저녁", "밤"] },
+    rooms: [
+      { id: "a", x: 0, y: 0 }, { id: "b", x: 1, y: 0 }, { id: "c", x: 2, y: 0 }
+    ]
+  });
+  assert.equal(wide.ok, true);
+  api.setWorld(wide.world);
+  const s = api.createState();
+  assert.equal(api.isRevealed(s, "a"), true, "current room revealed");
+  assert.equal(api.isRevealed(s, "b"), true, "adjacent room revealed");
+  assert.equal(api.isRevealed(s, "c"), false, "far room fogged");
+  const moved = api.simulateStep(s, 1, 0);
+  assert.equal(api.isRevealed(moved, "c"), true, "fog lifts as you approach");
+  assert.equal(api.isRevealed(moved, "a"), true, "visited room stays revealed");
+  resetWorld();
+}
 
-// 실패(밀어붙임) → fail 버킷 대사 + 보상 없음.
-const safeLose = api.simulateChoose(atSafe, "push", LOSE);
-assert.equal(safeLose.lastEvent.success, false);
-assert.equal(safeLose.lastEvent.line, safeRoom.lines.fail, "fail picks the fail line");
-assert.equal(safeLose.lastEvent.reward, null, "no reward on failure");
+// ── NPC 스케줄 조회 ─────────────────────────────────────────────────────
+{
+  const s0 = api.createState();                      // 아침
+  assert.deepEqual(api.npcsInRoom(s0, "safe").map((n) => n.id), ["npc-scav"], "아침: 창고");
+  assert.deepEqual(api.npcsInRoom(s0, "start").map((n) => n.id), [], "아침: 회수 지점 비어 있음");
+  const s2 = api.clone(s0); s2.slot = 2;             // 저녁
+  assert.deepEqual(api.npcsInRoom(s2, "start").map((n) => n.id), ["npc-scav"], "저녁: 회수 지점");
+  const s3 = api.clone(s0); s3.slot = 3;             // 밤
+  assert.deepEqual(api.npcsInRoom(s3, "safe").map((n) => n.id), [], "밤: 부재");
+  assert.deepEqual(api.npcsInRoom(s3, "start").map((n) => n.id), [], "밤: 부재");
+}
 
-// 강제 명령 → 성공·실패 무관 force 버킷 대사(여기선 성공 rng).
-const safeForce = api.simulateChoose(atSafe, "force", WIN);
-assert.equal(safeForce.lastEvent.line, safeRoom.lines.force, "force always picks the force line");
+// ── 행동 목록: 장소 행동 먼저, 그다음 NPC — 시간대 따라 변함 ───────────────
+{
+  const acts = api.availableActions(atSafe);         // 창고 · 낮 (노인 있음)
+  assert.deepEqual(acts.map((a) => a.actionId), ["safe-shelf", "safe-drone", "scav-talk"],
+    "room actions first, then present NPC actions");
+  assert.equal(acts[2].npcName, "고물상 노인");
+  assert.equal(acts[1].type, "combat");
 
-// 강제 명령 + 실패라도 여전히 force 버킷.
-const safeForceLose = api.simulateChoose(atSafe, "force", LOSE);
-assert.equal(safeForceLose.lastEvent.line, safeRoom.lines.force, "force line regardless of outcome");
-assert.equal(safeForceLose.lastEvent.reward, null, "no reward when the forced roll fails");
+  const night = api.clone(atSafe); night.slot = 3;   // 밤 — 노인 부재
+  assert.deepEqual(api.availableActions(night).map((a) => a.actionId), ["safe-shelf", "safe-drone"],
+    "absent NPC's actions disappear");
 
-// 잠긴 격벽: force 만 제공 → force 버킷 대사.
-const lockRoom = api.roomById("locked");
-const atLock = api.clone(initial);
-Object.assign(atLock, { currentId: "locked", visited: ["start", "safe", "combat"], pending: { roomId: "locked" } });
-const lockForce = api.simulateChoose(atLock, "force", WIN);
-assert.equal(lockForce.lastEvent.line, lockRoom.lines.force, "locked room uses the force line");
-assert.equal(lockForce.rightArm, 90, "locked force success still costs right arm by 10");
-const lockForceFail = api.simulateChoose(atLock, "force", LOSE);
-assert.equal(lockForceFail.rightArm, 76, "locked barrier failure costs force 10 + barrier failure 14");
-assert.equal(lockForceFail.lastEvent.rightArm, 24, "locked failure result records both right arm costs");
+  const home = api.createState();                    // 회수 지점 · 아침
+  assert.deepEqual(api.availableActions(home).map((a) => a.actionId), ["start-log"]);
+}
 
-// ── 이동하면 결과판이 사라진다: lastEvent 클리어 + 방 해결 유지 ──────────
-const afterMove = api.simulateStep(safeWin, 0, -1); // safe(해결) → memory
-assert.equal(afterMove.currentId, "memory", "movement is free after resolving");
-assert.equal(afterMove.lastEvent, null, "moving clears the result panel (lastEvent)");
-assert.equal(afterMove.visited.includes("safe"), true, "the resolved room stays resolved");
+// ── 장면 흐름: lines → choices → 효과+시간 → result → close ──────────────
+{
+  let s = api.simulateAction(atSafeHub, { npcId: "npc-scav", actionId: "scav-talk" });
+  assert.ok(s.scene, "scene opens");
+  assert.equal(s.scene.phase, "lines");
+  assert.equal(s.scene.lines.length, 2);
+  assert.equal(s.slot, atSafeHub.slot, "starting a scene costs no time yet");
 
-// ── 붕괴 시엔 결과판을 띄우지 않는다(collapsed 표시만) ───────────────────
-const collapsedEv = api.clone(initial);
-Object.assign(collapsedEv, { currentId: "rare", visited: ["start", "safe"], integrity: 8, stability: 70, pending: { roomId: "rare" } });
-const afterCollapse = api.simulateChoose(collapsedEv, "push", LOSE);
-assert.equal(afterCollapse.collapseType, "body");
-assert.equal(afterCollapse.gameOver, true, "붕괴는 gameOver 로 재출력 대기");
-assert.equal(afterCollapse.lastEvent.collapsed, true, "collapse marks lastEvent so the result panel is suppressed");
+  // 장면 중 이동 잠금.
+  const stuck = api.simulateStep(s, -1, 0);
+  assert.equal(stuck.currentId, "safe", "cannot move mid-scene");
+  assert.equal(stuck.blocked, true);
 
-// ── 회수: 해결 후 HOME 으로 돌아가 진입 = extract ───────────────────────
-const backHome = api.simulateStep(careful, -1, 0); // safe -> HOME
-assert.equal(backHome.currentId, "start");
-assert.equal(backHome.extracted, true, "returning to HOME extracts");
-assert.equal(backHome.securedLoot.parts, 2, "loot secured on extract");
+  s = api.simulateAdvanceScene(s);
+  assert.equal(s.scene.phase, "lines", "still lines after first advance");
+  s = api.simulateAdvanceScene(s);
+  assert.equal(s.scene.phase, "choices", "past last line → choices");
 
-// ── 전투 진입: 드론 방 '밀어붙임/강제' → mode="combat", 방 미해결 ─────────
-const atDrone = api.clone(initial);
-Object.assign(atDrone, { currentId: "combat", visited: ["start", "safe"], pending: { roomId: "combat" } });
+  const chosen = api.simulateSceneChoice(s, 0);      // 구역 소식: clue +1
+  assert.equal(chosen.scene.phase, "result");
+  assert.equal(chosen.loot.clue, atSafeHub.loot.clue + 1, "choice effects applied");
+  assert.equal(chosen.slot, s.slot + 1, "resolving a choice costs one slot");
+  assert.equal(chosen.scene.resultText, "“동쪽 격벽 너머, 밤엔 불빛이 돈다더라.”");
 
-// 밀어붙임 → 전투 진입(즉시 판정 없음, 방 미해결).
-const pushCombat = api.simulateChoose(atDrone, "push", WIN);
-assert.equal(pushCombat.mode, "combat", "drone room push launches combat");
-assert.equal(pushCombat.pending, null, "choice strip closes on combat launch");
-assert.equal(pushCombat.visited.includes("combat"), false, "drone room not resolved until combat won");
-assert.equal(pushCombat.lastEvent, null, "no instant roll on combat launch");
-assert.ok(pushCombat.combatCtx && pushCombat.combatCtx.roomId === "combat", "combat context remembers the room");
-assert.equal(pushCombat.combatCtx.forced, false);
-assert.equal(pushCombat.integrity, initial.integrity, "no HP loss just from entering combat");
+  const closed = api.simulateCloseScene(chosen);
+  assert.equal(closed.scene, null, "scene closes");
+  assert.ok(closed.lastResult, "result panel data kept");
+  assert.equal(closed.lastResult.text, chosen.scene.resultText);
 
-// 강제 → 전투 진입하되 강제의 사회적 비용은 지금 치른다.
-const forceCombat = api.simulateChoose(atDrone, "force", WIN);
-assert.equal(forceCombat.mode, "combat", "drone room force launches combat");
-assert.equal(forceCombat.combatCtx.forced, true);
-assert.equal(forceCombat.forced, 1, "force still counts");
-assert.equal(forceCombat.ethics, 13, "force still contaminates ethics on combat launch");
-assert.equal(forceCombat.trust, 55, "force still costs trust on combat launch");
-assert.equal(forceCombat.rightArm, 90, "force combat launch costs right arm by 10");
-assert.equal(forceCombat.statusEvent.portraitKey, "combined", "force combat launch queues combined portrait event");
-assert.equal(forceCombat.visited.includes("combat"), false, "still unresolved until combat won");
+  // 다음 이동이 결과판을 지운다. (이동은 허브를 나간 뒤에만 가능)
+  const movedOn = api.simulateStep(api.simulateExitLocation(closed), -1, 0);
+  assert.equal(movedOn.lastResult, null, "moving clears the result panel");
+}
 
-// 조심히 → 전투 없이 즉시 해결(기존).
-const carefulCombat = api.simulateChoose(atDrone, "careful", WIN);
-assert.equal(carefulCombat.mode, "grid", "careful (회피) does not launch combat");
-assert.equal(carefulCombat.visited.includes("combat"), true, "careful resolves the room instantly");
-assert.ok(carefulCombat.lastEvent && carefulCombat.lastEvent.success, "careful uses the instant roll");
+// ── 소모형 선택지: 재고 없으면 선택 불가 (공짜 소모 방지) ──────────────────
+{
+  let s = api.clone(atSafeHub);                       // parts 0
+  s = api.simulateAction(s, { npcId: "npc-scav", actionId: "scav-talk" });
+  s = api.simulateAdvanceScene(s);
+  s = api.simulateAdvanceScene(s);
+  const before = api.clone(s);
+  s = api.simulateSceneChoice(s, 1);                  // 부품 나눠 주기: parts -1, mind +3
+  assert.equal(s.scene.phase, "choices", "unaffordable choice is rejected");
+  assert.equal(s.stability, before.stability, "no free +정신력 without the parts");
+  assert.equal(s.slot, before.slot, "rejected choice costs no time");
 
-// ── 전투 피해: 탄막(-8) / 접촉(-10) → integrity 감소, 0 이하 → 신체 붕괴 ──
-const bulletHit = api.simulateCombatHit(pushCombat, "bullet");
-assert.equal(bulletHit.integrity, pushCombat.integrity - 8, "bullet costs 8 HP");
-assert.equal(bulletHit.rightArm, pushCombat.rightArm - 6, "combat bullet hit costs right arm by 6");
-assert.equal(bulletHit.statusEvent.portraitKey, "hurt", "combat hit queues hurt portrait event");
-assert.equal(bulletHit.mode, "combat", "hit does not end combat while HP remains");
-const contactHit = api.simulateCombatHit(pushCombat, "contact");
-assert.equal(contactHit.integrity, pushCombat.integrity - 10, "contact costs 10 HP");
-assert.equal(contactHit.rightArm, pushCombat.rightArm - 6, "combat contact hit costs right arm by 6");
+  let rich = api.clone(atSafeHub); rich.loot.parts = 2;
+  rich = api.simulateAction(rich, { npcId: "npc-scav", actionId: "scav-talk" });
+  rich = api.simulateAdvanceScene(rich);
+  rich = api.simulateAdvanceScene(rich);
+  rich = api.simulateSceneChoice(rich, 1);
+  assert.equal(rich.loot.parts, 1, "affordable choice deducts the cost");
+  assert.equal(rich.stability, atSafeHub.stability + 3, "and pays the benefit");
+}
 
-// HP 가 낮을 때 전투 피격 → 신체 붕괴(gameOver).
-const combatLowHp = api.clone(pushCombat); combatLowHp.integrity = 6;
-const combatDeath = api.simulateCombatHit(combatLowHp, "contact"); // -10 → <=0
-assert.equal(combatDeath.integrity, 0);
-assert.equal(combatDeath.collapseType, "body", "dying in combat is 신체 붕괴");
-assert.equal(combatDeath.gameOver, true);
-assert.equal(combatDeath.mode, "grid", "collapse tidies combat mode");
+// ── sceneBySlot: 시간대 전용 장면 ────────────────────────────────────────
+{
+  const evening = api.createState();                 // 저녁의 회수 지점 — 노인이 내려와 있다
+  evening.slot = 2;
+  const hub = api.simulateEnterLocation(evening);    // 재입장으로 허브 진입
+  const s = api.simulateAction(hub, { npcId: "npc-scav", actionId: "scav-talk" });
+  assert.ok(s.scene, "scene opens from slot override");
+  assert.equal(s.scene.lines[0], "저녁, 노인은 회수 지점 근처까지 내려와 있다.",
+    "slot 2 uses the sceneBySlot override");
+  assert.equal(s.scene.choices[0].text, "왜 밤을 피하냐고 묻는다");
+}
 
-// ── 제압: resolveCombatWin → 드론 방 성공 해결, mode="grid" ──────────────
-const droneRoom = api.roomById("combat");
-const won = api.simulateResolveCombatWin(pushCombat);
-assert.equal(won.mode, "grid", "winning combat returns to the grid");
-assert.equal(won.visited.includes("combat"), true, "combat win resolves the drone room");
-assert.equal(won.combatCtx, null, "combat context cleared");
-assert.ok(won.lastEvent && won.lastEvent.success, "combat win shows a success result panel");
-assert.equal(won.lastEvent.line, droneRoom.lines.success, "push win uses the success line");
-assert.deepEqual(won.lastEvent.reward, droneRoom.reward, "combat win carries the room reward");
-assert.ok(won.pendingLoot.power > 0, "combat win pays out the drone room loot");
-assert.ok(won.stability < pushCombat.stability, "combat win charges a one-time 정신력 stress");
+// 부재 NPC 의 행동은 시작할 수 없다.
+{
+  const night = api.clone(atSafeHub); night.slot = 3;
+  const s = api.simulateAction(night, { npcId: "npc-scav", actionId: "scav-talk" });
+  assert.equal(s.scene, null, "cannot talk to an absent NPC");
+}
 
-// 강제로 진입한 전투를 이기면 force 대사·보상.
-const forceWon = api.simulateResolveCombatWin(forceCombat);
-assert.equal(forceWon.lastEvent.line, droneRoom.lines.force, "forced combat win uses the force line");
-assert.ok(forceWon.pendingLoot.parts > 0, "forced combat win pays the bigger reward (x1.4)");
+// ── 전투: 데이터 트리거 → 승리 시 win 효과 + 시간 소모 → 허브 복귀 ────────
+{
+  const launched = api.simulateAction(atSafeHub, { npcId: null, actionId: "safe-drone" });
+  assert.equal(launched.mode, "combat", "combat action launches combat");
+  assert.equal(launched.scene, null);
+  assert.ok(launched.location, "combat from the hub keeps the location context");
+  assert.equal(launched.slot, atSafeHub.slot, "combat launch costs no time yet");
+  assert.deepEqual(launched.combatCtx.win.effects, { hp: 0, mind: -4, parts: 3, power: 6, clue: 0 },
+    "combat context carries the win payload");
 
-// ── 그리드/전투 입력 격리(순수 층에서 확인 가능한 부분) ──────────────────
-// 전투 중엔 이동/선택이 무시된다.
-const noMove = api.simulateStep(pushCombat, 0, 1);
-assert.equal(noMove.currentId, "combat", "movement ignored while in combat");
-assert.equal(noMove.mode, "combat");
-const noChoose = api.simulateChoose(pushCombat, "careful", WIN);
-assert.deepEqual(noChoose.mode, "combat", "choose ignored while in combat (no pending)");
+  // 전투 중 그리드 입력 무시.
+  const noMove = api.simulateStep(launched, -1, 0);
+  assert.equal(noMove.currentId, "safe", "movement ignored in combat");
+  const noAct = api.simulateAction(launched, { npcId: null, actionId: "safe-shelf" });
+  assert.equal(noAct.scene, null, "actions ignored in combat");
+
+  const won = api.simulateResolveCombatWin(launched);
+  assert.equal(won.mode, "grid", "winning leaves combat mode");
+  assert.ok(won.location && won.location.phase === "hub", "winning returns to the location hub");
+  assert.equal(won.location.roomId, "safe");
+  assert.equal(won.combatCtx, null);
+  assert.equal(won.loot.power, atSafeHub.loot.power + 6, "win effects pay out");
+  assert.equal(won.loot.parts, atSafeHub.loot.parts + 3);
+  assert.equal(won.stability, atSafeHub.stability - 4, "win effects can also cost 정신력");
+  assert.equal(won.slot, atSafeHub.slot + 1, "combat resolution costs one slot");
+  assert.equal(won.lastResult.text, "드론이 멎었다. 코어에서 전력 셀을 뽑아냈다.");
+
+  // 승리 대가로 정신력 0 → 자아 한계.
+  const brittle = api.clone(launched); brittle.stability = 4;
+  const grim = api.simulateResolveCombatWin(brittle);
+  assert.equal(grim.gameOver, true, "win costs can trigger game over");
+  assert.equal(grim.gameOverReason, "mind");
+  assert.equal(grim.location, null, "game over clears the location context");
+}
+
+// ── 전투 피해: 탄막 -8 / 접촉 -10, 0 이하 → 신체 한계 ─────────────────────
+{
+  const inCombat = api.simulateAction(atSafeHub, { npcId: null, actionId: "safe-drone" });
+  const bullet = api.simulateCombatHit(inCombat, "bullet");
+  assert.equal(bullet.integrity, inCombat.integrity - 8, "bullet costs 8 HP");
+  assert.equal(bullet.mode, "combat", "hit does not end combat while HP remains");
+  const contact = api.simulateCombatHit(inCombat, "contact");
+  assert.equal(contact.integrity, inCombat.integrity - 10, "contact costs 10 HP");
+
+  const lowHp = api.clone(inCombat); lowHp.integrity = 6;
+  const dead = api.simulateCombatHit(lowHp, "contact");
+  assert.equal(dead.integrity, 0);
+  assert.equal(dead.gameOver, true, "dying in combat is game over");
+  assert.equal(dead.gameOverReason, "body");
+  assert.equal(dead.mode, "grid", "game over tidies combat mode");
+  assert.equal(dead.location, null, "game over clears the location context");
+}
+
+// ── 장면 효과로 게임 오버 (정신력 우선) ──────────────────────────────────
+{
+  let s = api.clone(atSafeHub); s.stability = 3;
+  s = api.simulateAction(s, { npcId: null, actionId: "safe-shelf" });
+  s = api.simulateAdvanceScene(s);
+  s = api.simulateSceneChoice(s, 1);                 // hp -2 · mind -4
+  assert.equal(s.gameOver, true);
+  assert.equal(s.gameOverReason, "mind", "정신력 한계가 먼저 판정된다");
+  assert.equal(s.scene, null, "game over clears the scene");
+  assert.equal(s.location, null, "game over clears the location context");
+
+  // 게임 오버 중엔 이동/행동/재입장이 무시된다.
+  assert.equal(api.simulateStep(s, -1, 0).currentId, s.currentId);
+  assert.equal(api.simulateAction(s, { npcId: null, actionId: "safe-shelf" }).scene, null);
+  assert.equal(api.simulateEnterLocation(s).location, null, "re-entry ignored after game over");
+
+  let b = api.clone(atSafeHub); b.integrity = 1; b.stability = 80;
+  b = api.simulateAction(b, { npcId: null, actionId: "safe-shelf" });
+  b = api.simulateAdvanceScene(b);
+  b = api.simulateSceneChoice(b, 1);                 // hp -2
+  assert.equal(b.gameOverReason, "body");
+}
+
+// ── 딸 상태판: 초상화 순수 헬퍼 (오른팔 없음) ─────────────────────────────
+assert.equal(api.getPortraitKey(initial, 0), "normal", "healthy status uses normal portrait");
+{
+  const anxious = api.clone(initial); anxious.stability = 54;
+  assert.equal(api.getPortraitKey(anxious, 0), "anxious", "mental threshold selects anxious");
+  const hurt = api.clone(initial); hurt.integrity = 69;
+  assert.equal(api.getPortraitKey(hurt, 0), "hurt", "body threshold selects hurt");
+  const combined = api.clone(initial); combined.integrity = 69; combined.stability = 54;
+  assert.equal(api.getPortraitKey(combined, 0), "combined", "both thresholds select combined");
+  const eventState = api.clone(initial);
+  eventState.statusEvent = { portraitKey: "hurt", until: 1600 };
+  assert.equal(api.getPortraitKey(eventState, 800), "hurt", "recent event overrides thresholds");
+  assert.equal(api.getPortraitKey(eventState, 1601), "normal", "expired event falls back");
+  const status = api.getDaughterStatus(initial, 0);
+  assert.equal(status.bodyStage.key, "stable");
+  assert.equal(status.mindStage.key, "stable");
+  assert.equal("rightArmStage" in status, false, "right arm tracking removed");
+  assert.equal(api.getBodyStage(0).key, "collapse");
+  assert.equal(api.getMindStage(0).key, "collapse");
+}
 
 // ── 반동 점프(X): 조준의 '반대'로 튕긴다 — 앞으로 대시가 아니다 ──────────
 // recoilDir 은 항상 shot 방향의 정규화된 반대 벡터.
@@ -481,7 +635,6 @@ assert.equal(api.approach(1, 0, 4), 0, "approach clamps downward at target");
   }, 0);
   assert.equal(sim.player.vx, T.recoilForce, "Right+X recoils the body right in the main-game control model");
   assert.equal(sim.shots.length, 1, "keyboard fire creates a shot effect");
-  assert.equal(sim.rightArmDamageQueued, 1, "each X recoil queues right arm damage by 1");
 }
 
 {
@@ -498,7 +651,6 @@ assert.equal(api.approach(1, 0, 4), 0, "approach clamps downward at target");
   const sim = api.createCombatState();
   const fired = api.performCombatRecoilShot(sim, { x: 1, y: 0 });
   assert.equal(sim.player.vx, -T.recoilForce, "recoil shot right pushes body left");
-  assert.equal(sim.rightArmDamageQueued, 1, "manual recoil shot queues right arm damage by 1");
   assert.deepEqual(fired.hits.map((hit) => hit.source), ["shot"], "shot segment hits the drone in the aim direction");
   assert.equal(sim.enemy.stagger, 100 - T.shotStaggerDamage, "shot hit reduces stagger");
   api.stepCombatPhysics(sim, { moveAxis: 1, dashPressed: true }, 0.016);
@@ -541,5 +693,383 @@ assert.equal(api.approach(1, 0, 4), 0, "approach clamps downward at target");
   );
   assert.equal(sim.enemy.stagger, 100, "body overlap during recoil is not an attack hit");
 }
+
+// ═══ 버프/디버프 시스템 ═══════════════════════════════════════════════════
+
+function resetBuffs() {
+  api.setBuffs(api.normalizeBuffsDoc(api.DEFAULT_BUFFS).buffs, "embedded");
+}
+
+// ── 버프 카탈로그 정규화 ─────────────────────────────────────────────────
+{
+  const n = api.normalizeBuffsDoc(api.DEFAULT_BUFFS);
+  assert.equal(n.ok, true, "DEFAULT_BUFFS normalizes ok");
+  assert.equal(n.errors.length, 0, "DEFAULT_BUFFS has no normalization warnings");
+  const menhera = n.buffs.find((b) => b.id === "menhera");
+  assert.ok(menhera, "menhera exists in the default catalog");
+  assert.equal(menhera.kind, "debuff");
+  assert.equal(menhera.stackMode, "stack");
+  assert.equal(menhera.maxStacks, 5);
+  assert.equal(menhera.duration, null, "menhera is permanent until removed");
+  assert.equal(menhera.tick.mind, -1, "menhera ticks mind -1 per stack");
+  assert.equal(menhera.incoming.mindTakenPct, 25, "menhera amplifies mind damage +25%/stack");
+
+  // 하드 실패: 문서 불량 / id 누락 / id 패턴 위반 / 중복 id.
+  assert.equal(api.normalizeBuffsDoc(null).ok, false, "null buffs doc fails");
+  assert.equal(api.normalizeBuffsDoc({}).ok, false, "missing buffs array fails");
+  assert.equal(api.normalizeBuffsDoc({ buffs: [{ name: "이름만" }] }).ok, false, "missing buff id fails");
+  assert.equal(api.normalizeBuffsDoc({ buffs: [{ id: "한글id" }] }).ok, false, "non-ascii buff id fails");
+  assert.equal(
+    api.normalizeBuffsDoc({ buffs: [{ id: "a" }, { id: "a" }] }).ok, false,
+    "duplicate buff id fails"
+  );
+  assert.equal(api.normalizeBuffsDoc({ buffs: [] }).ok, true, "empty catalog is valid");
+
+  // 소프트 보정: stackMode 오타 → refresh, refresh 는 maxStacks 1 강제,
+  // 미지 효과 키 drop+기록, duration 소수 반올림, 문자열 수치 강제.
+  const soft = api.normalizeBuffsDoc({
+    buffs: [{
+      id: "soft-test", stackMode: "stacck", maxStacks: 3, duration: 2.6,
+      tick: { mind: "-2", junk: 9 },
+      incoming: { mindTakenPct: "25", ghostPct: 1 },
+      combat: { bulletDamagePct: 10 }
+    }]
+  });
+  assert.equal(soft.ok, true, "soft issues still normalize ok");
+  assert.ok(soft.errors.length >= 4, "soft issues are recorded");
+  const st = soft.buffs[0];
+  assert.equal(st.stackMode, "refresh", "unknown stackMode coerced to refresh");
+  assert.equal(st.maxStacks, 1, "refresh mode forces maxStacks 1");
+  assert.equal(st.duration, 3, "fractional duration rounded");
+  assert.equal(st.tick.mind, -2, "string tick coerced to number");
+  assert.equal("junk" in st.tick, false, "unknown tick key dropped");
+  assert.deepEqual(Object.keys(st.tick).sort(), ["clue", "hp", "mind", "parts", "power"],
+    "tick always carries the 5 keys");
+  assert.equal(st.incoming.mindTakenPct, 25);
+  assert.equal("ghostPct" in st.incoming, false, "unknown incoming key dropped");
+  assert.equal(st.presentation.badge, "SO", "badge defaults to first two id letters");
+  assert.equal(st.kind, "buff", "kind defaults to buff");
+}
+
+// ── 내장 버프 ↔ 배포 파일 동일성 ─────────────────────────────────────────
+{
+  const fileRaw = JSON.parse(readFileSync(path.join(root, "world", "buffs.json"), "utf8"));
+  const fromFile = api.normalizeBuffsDoc(fileRaw);
+  assert.equal(fromFile.ok, true, "world/buffs.json normalizes ok");
+  assert.equal(fromFile.errors.length, 0, "world/buffs.json has no normalization warnings");
+  assert.deepEqual(fromFile.buffs, api.normalizeBuffsDoc(api.DEFAULT_BUFFS).buffs,
+    "world/buffs.json must stay content-identical to DEFAULT_BUFFS");
+}
+
+// ── 회귀 가드: effects 안에 buffs 를 넣으면 미지 키로 버려진다 ─────────────
+{
+  const n = api.normalizeWorld({
+    meta: { startRoomId: "a" },
+    rooms: [{
+      id: "a", x: 0, y: 0,
+      actions: [{ id: "t", label: "t", type: "scene",
+        scene: { lines: [], choices: [{ text: "x", effects: { buffs: 1, mind: -1 } }] } }]
+    }]
+  });
+  assert.equal(n.ok, true);
+  const choice = n.world.rooms[0].actions[0].scene.choices[0];
+  assert.equal("buffs" in choice.effects, false, "effects.buffs is an unknown effect key");
+  assert.ok(n.errors.some((e) => e.includes('"buffs"')), "effects.buffs drop is recorded");
+  assert.deepEqual(choice.buffs, [], "choice always carries a buffs ops array");
+}
+
+// ── 선택지/전투 승리 버프 op 정규화: normalizeWorld 생존 + 정크 수리 ───────
+const buffWorldRaw = {
+  meta: { startRoomId: "a", slots: ["아침", "낮", "저녁", "밤"] },
+  rooms: [
+    {
+      id: "a", x: 0, y: 0,
+      actions: [
+        {
+          id: "curse", label: "잔향", type: "scene",
+          scene: {
+            lines: [],
+            choices: [
+              { text: "받는다", effects: { mind: -2 }, buffs: [{ op: "grant", id: "menhera" }], result: "잔향이 스민다." },
+              { text: "정화", effects: {}, buffs: [{ op: "remove", id: "menhera" }], result: "고요해졌다." },
+              { text: "정크", effects: {}, buffs: [{ op: "??", id: "menhera" }, { op: "grant" }, { op: "grant", id: "menhera", stacks: "2.6" }] }
+            ]
+          }
+        },
+        { id: "fight", label: "교전", type: "combat", win: { effects: { parts: 1 }, buffs: [{ op: "grant", id: "menhera", stacks: 2 }], result: null } }
+      ]
+    },
+    { id: "b", x: 1, y: 0 }
+  ]
+};
+{
+  const n = api.normalizeWorld(buffWorldRaw);
+  assert.equal(n.ok, true, "world with buff ops normalizes ok");
+  const choices = n.world.rooms[0].actions[0].scene.choices;
+  assert.deepEqual(choices[0].buffs, [{ op: "grant", id: "menhera", stacks: 1 }],
+    "grant survives normalizeWorld with default stacks 1");
+  assert.deepEqual(choices[1].buffs, [{ op: "remove", id: "menhera", stacks: null }],
+    "remove without stacks means remove-all");
+  assert.deepEqual(choices[2].buffs, [{ op: "grant", id: "menhera", stacks: 3 }],
+    "junk ops dropped, string stacks rounded");
+  assert.ok(n.errors.some((e) => e.includes("buffs[")), "junk buff ops are recorded");
+  assert.deepEqual(n.world.rooms[0].actions[1].win.buffs, [{ op: "grant", id: "menhera", stacks: 2 }],
+    "combat win buff ops survive");
+}
+
+// ── applyBuffOps: 중첩 상한 / 타이머 갱신 / 부분·전부 제거 / 미지 id ───────
+{
+  resetWorld();
+  resetBuffs();
+  const s0 = api.createState();
+  assert.deepEqual(s0.buffs, [], "state starts with no buffs");
+
+  const one = api.simulateApplyBuffOps(s0, [{ op: "grant", id: "menhera", stacks: 1 }]);
+  assert.deepEqual(one.buffs, [{ id: "menhera", stacks: 1, remaining: null }],
+    "grant creates the entry with the buff's duration");
+  assert.ok(one.log.some((l) => l.includes("멘헤라 발현")), "grant is logged");
+
+  const three = api.simulateApplyBuffOps(one, [{ op: "grant", id: "menhera", stacks: 2 }]);
+  assert.equal(three.buffs[0].stacks, 3, "stack mode adds stacks");
+  const capped = api.simulateApplyBuffOps(three, [{ op: "grant", id: "menhera", stacks: 99 }]);
+  assert.equal(capped.buffs[0].stacks, 5, "stacks cap at maxStacks");
+
+  const eased = api.simulateApplyBuffOps(capped, [{ op: "remove", id: "menhera", stacks: 2 }]);
+  assert.equal(eased.buffs[0].stacks, 3, "partial remove subtracts stacks");
+  const cleared = api.simulateApplyBuffOps(eased, [{ op: "remove", id: "menhera", stacks: null }]);
+  assert.deepEqual(cleared.buffs, [], "remove-all clears the entry");
+  assert.ok(cleared.log.some((l) => l.includes("멘헤라 해소")), "removal is logged");
+
+  const noop = api.simulateApplyBuffOps(s0, [{ op: "remove", id: "menhera" }]);
+  assert.deepEqual(noop.buffs, [], "removing an inactive buff is a silent no-op");
+
+  const ghost = api.simulateApplyBuffOps(s0, [{ op: "grant", id: "ghost-buff" }]);
+  assert.deepEqual(ghost.buffs, [], "unknown buff id is ignored");
+  assert.ok(ghost.log.some((l) => l.includes("ghost-buff")), "unknown id is logged");
+}
+
+// ── refresh 모드: 스택 불변, 타이머만 리셋 ────────────────────────────────
+{
+  const custom = api.normalizeBuffsDoc({
+    buffs: [{ id: "fade", name: "잔광", stackMode: "refresh", duration: 3, tick: { mind: -1 } }]
+  });
+  assert.equal(custom.ok, true);
+  api.setBuffs(custom.buffs, "override");
+  const s0 = api.createState();
+  let s = api.simulateApplyBuffOps(s0, [{ op: "grant", id: "fade", stacks: 5 }]);
+  assert.equal(s.buffs[0].stacks, 1, "refresh mode holds at 1 stack");
+  assert.equal(s.buffs[0].remaining, 3);
+  s.buffs[0].remaining = 1;
+  s = api.simulateApplyBuffOps(s, [{ op: "grant", id: "fade" }]);
+  assert.equal(s.buffs[0].remaining, 3, "re-grant refreshes the timer");
+  assert.equal(s.buffs[0].stacks, 1);
+  resetBuffs();
+}
+
+// ── 틱: advanceTime 마다 스택 배수 적용, duration N = 정확히 N번 틱 ────────
+{
+  const custom = api.normalizeBuffsDoc({
+    buffs: [
+      { id: "menhera", name: "멘헤라", kind: "debuff", stackMode: "stack", maxStacks: 5, duration: null,
+        tick: { mind: -1 }, incoming: { mindTakenPct: 25 } },
+      { id: "fade", name: "잔광", stackMode: "stack", maxStacks: 3, duration: 2, tick: { mind: -1 } }
+    ]
+  });
+  assert.equal(custom.ok, true);
+  api.setBuffs(custom.buffs, "override");
+  resetWorld();
+
+  // 이동(시간 1슬롯)마다 스택 배수만큼 깎인다.
+  let s = api.createState();
+  s.buffs = [{ id: "menhera", stacks: 2, remaining: null }];
+  const before = s.stability;
+  s = api.simulateStep(s, 1, 0);
+  assert.equal(s.stability, before - 2, "tick applies stack-scaled mind loss on movement");
+  assert.ok(s.log.some((l) => l.includes("멘헤라 · 정신력 -2")), "tick is logged");
+  assert.equal(s.buffs[0].remaining, null, "permanent buff never expires");
+
+  // duration 2 = 두 번 틱 후 소멸.
+  let d = api.createState();
+  d.buffs = [{ id: "fade", stacks: 1, remaining: 2 }];
+  d = api.simulateStep(d, 1, 0);
+  assert.equal(d.buffs.length, 1, "duration 2 survives the first tick");
+  assert.equal(d.buffs[0].remaining, 1);
+  d = api.simulateStep(api.simulateExitLocation(toHub(d)), -1, 0);
+  assert.deepEqual(d.buffs, [], "duration 2 expires after exactly two ticks");
+  assert.ok(d.log.some((l) => l.includes("잔광 해소")), "expiry is logged");
+
+  // 치명 틱 → 자아 한계 + location 정리 유지(enterLocation 이 덮지 않는다).
+  let k = api.createState();
+  k.stability = 2;
+  k.buffs = [{ id: "menhera", stacks: 5, remaining: null }];
+  k = api.simulateStep(k, 1, 0);
+  assert.equal(k.gameOver, true, "a lethal tick triggers game over");
+  assert.equal(k.gameOverReason, "mind");
+  assert.equal(k.location, null, "game over from a move-tick keeps location cleared");
+
+  // 카탈로그에서 사라진 id 는 다음 틱에 조용히 정리된다.
+  let g = api.createState();
+  g.buffs = [{ id: "gone-buff", stacks: 3, remaining: null }];
+  const gBefore = { integrity: g.integrity, stability: g.stability };
+  g = api.simulateStep(g, 1, 0);
+  assert.deepEqual(g.buffs, [], "unknown active entry is pruned on tick");
+  assert.equal(g.integrity, gBefore.integrity, "pruned entry contributes nothing");
+  assert.equal(g.stability, gBefore.stability);
+  resetBuffs();
+}
+
+// ── 배율: 받는 피해 증폭(음수만), 회복·비용 불변, 보상 보너스 ──────────────
+{
+  resetWorld();
+  resetBuffs();
+  const s = api.createState();
+  s.buffs = [{ id: "menhera", stacks: 2, remaining: null }];
+
+  const amped = api.computeEffectiveEffects(s, { hp: 0, mind: -2, parts: 0, power: 0, clue: 0 });
+  assert.equal(amped.mind, -3, "mind -2 at 2 stacks (+50%) rounds to -3");
+  assert.equal(amped.hp, 0, "hp untouched without hpTakenPct");
+
+  const heal = api.computeEffectiveEffects(s, { hp: 0, mind: 4, parts: -1, power: 0, clue: 0 });
+  assert.equal(heal.mind, 4, "positive mind (heal) is never amplified");
+  assert.equal(heal.parts, -1, "costs (negative loot) are never modified — canAfford stays exact");
+
+  // 보상 보너스: 획득(양수)에만 스택당 +N.
+  const rewardCat = api.normalizeBuffsDoc({
+    buffs: [{ id: "keen", name: "예리함", stackMode: "stack", maxStacks: 3, reward: { clue: 1 } }]
+  });
+  api.setBuffs(rewardCat.buffs, "override");
+  const r = api.createState();
+  r.buffs = [{ id: "keen", stacks: 2, remaining: null }];
+  const bonus = api.computeEffectiveEffects(r, { hp: 0, mind: 0, parts: 0, power: 0, clue: 2 });
+  assert.equal(bonus.clue, 4, "reward bonus adds +1/stack to positive gains");
+  const noGain = api.computeEffectiveEffects(r, { hp: 0, mind: 0, parts: 0, power: 0, clue: 0 });
+  assert.equal(noGain.clue, 0, "no base gain → no bonus");
+  resetBuffs();
+}
+
+// ── 장면 선택지 통합: 실효치 적용 + 부여는 시간 진행 뒤(이번 턴 무틱) ───────
+{
+  const n = api.normalizeWorld(buffWorldRaw);
+  api.setWorld(n.world, "override");
+  const custom = api.normalizeBuffsDoc({
+    buffs: [{ id: "menhera", name: "멘헤라", kind: "debuff", stackMode: "stack", maxStacks: 5, duration: 4,
+      tick: { mind: -1 }, incoming: { mindTakenPct: 25 } }]
+  });
+  api.setBuffs(custom.buffs, "override");
+
+  let s = api.simulateEnterLocation(api.createState()); // arrival 없음 → 허브 직행
+  s = api.simulateAction(s, { npcId: null, actionId: "curse" });
+  const before = s.stability;
+  s = api.simulateSceneChoice(s, 0); // mind -2 + grant menhera
+  assert.equal(s.stability, before - 2, "no buff yet → raw effects apply");
+  assert.deepEqual(s.buffs, [{ id: "menhera", stacks: 1, remaining: 4 }],
+    "grant lands after advanceTime — no tick and no duration loss this turn");
+  assert.equal(s.scene.resultEffects.mind, -2, "result panel shows the effective numbers");
+
+  // 이미 1스택인 상태에서 같은 선택 → 피해 증폭(-2 × 1.25 = -2.5 → -3) + 틱(-1) + 중첩.
+  let t = api.simulateCloseScene(s);
+  t = api.simulateAction(t, { npcId: null, actionId: "curse" });
+  const tBefore = t.stability;
+  t = api.simulateSceneChoice(t, 0);
+  assert.equal(t.stability, tBefore - 3 - 1, "amplified damage (-3) plus one stack tick (-1)");
+  assert.equal(t.buffs[0].stacks, 2, "re-grant stacks up");
+  assert.equal(t.buffs[0].remaining, 4, "re-grant refreshes the timer after this turn's decrement");
+  assert.ok(t.log.some((l) => l.includes("멘헤라 중첩 ×2")), "stack-up is logged");
+
+  // 정화 선택지 → 전부 해제.
+  let c = api.simulateCloseScene(t);
+  c = api.simulateAction(c, { npcId: null, actionId: "curse" });
+  c = api.simulateSceneChoice(c, 1);
+  assert.deepEqual(c.buffs, [], "remove op clears the debuff");
+
+  // 전투 승리 보상 buffs.
+  let w = api.simulateEnterLocation(api.createState());
+  w = api.simulateAction(w, { npcId: null, actionId: "fight" });
+  w = api.simulateResolveCombatWin(w);
+  assert.deepEqual(w.buffs, [{ id: "menhera", stacks: 2, remaining: 4 }],
+    "combat win grants buffs after the time advance");
+  resetWorld();
+  resetBuffs();
+}
+
+// ── 전투 배율: combatMods × 받는 HP 피해 보정 ─────────────────────────────
+{
+  resetWorld();
+  const combatCat = api.normalizeBuffsDoc({
+    buffs: [
+      { id: "brace", name: "버팀", stackMode: "stack", maxStacks: 2, incoming: { hpTakenPct: -50 } },
+      { id: "frenzy", name: "광란", kind: "debuff", stackMode: "stack", maxStacks: 2, combat: { bulletDamagePct: 50 } }
+    ]
+  });
+  api.setBuffs(combatCat.buffs, "override");
+  const inCombat = api.simulateAction(toHub(api.simulateStep(api.createState(), 1, 0)),
+    { npcId: null, actionId: "safe-drone" });
+
+  const braced = api.clone(inCombat);
+  braced.buffs = [{ id: "brace", stacks: 1, remaining: null }];
+  assert.equal(api.simulateCombatHit(braced, "bullet").integrity, braced.integrity - 4,
+    "hpTakenPct -50 halves bullet damage (8 → 4)");
+
+  const frenzied = api.clone(inCombat);
+  frenzied.buffs = [{ id: "frenzy", stacks: 1, remaining: null }];
+  assert.equal(api.simulateCombatHit(frenzied, "bullet").integrity, frenzied.integrity - 12,
+    "bulletDamagePct +50 raises bullet damage (8 → 12)");
+
+  const both = api.clone(inCombat);
+  both.buffs = [{ id: "brace", stacks: 1, remaining: null }, { id: "frenzy", stacks: 1, remaining: null }];
+  assert.equal(api.simulateCombatHit(both, "bullet").integrity, both.integrity - 6,
+    "classes compose multiplicatively (8 × 1.5 × 0.5 = 6)");
+
+  const immune = api.clone(inCombat);
+  immune.buffs = [{ id: "brace", stacks: 2, remaining: null }];
+  assert.equal(api.simulateCombatHit(immune, "bullet").integrity, immune.integrity,
+    "multiplier floors at 0 — full immunity, never healing");
+  resetBuffs();
+}
+
+// ── 하위호환: buffs 필드 없는 구버전 상태도 그대로 동작 ────────────────────
+{
+  resetWorld();
+  resetBuffs();
+  const legacy = api.clone(api.createState());
+  delete legacy.buffs;
+  const moved = api.simulateStep(legacy, 1, 0);
+  assert.equal(moved.currentId, "safe", "legacy state without buffs still simulates");
+  assert.equal(moved.gameOver, false);
+  const eff = api.computeEffectiveEffects(legacy, { hp: -2, mind: -2, parts: 0, power: 0, clue: 0 });
+  assert.deepEqual(eff, { hp: -2, mind: -2, parts: 0, power: 0, clue: 0 },
+    "no buffs → effective equals raw");
+}
+
+// ── 교차 파일 참조 무결성: 월드가 참조하는 모든 buffId 가 카탈로그에 존재 ────
+{
+  const worldRaw = JSON.parse(readFileSync(path.join(root, "world", "locations.json"), "utf8"));
+  const buffsRaw = JSON.parse(readFileSync(path.join(root, "world", "buffs.json"), "utf8"));
+  const knownIds = new Set((buffsRaw.buffs || []).map((b) => b.id));
+  const referenced = new Set();
+  const collectScene = (scene) => {
+    if (!scene || !Array.isArray(scene.choices)) return;
+    scene.choices.forEach((choice) => {
+      (Array.isArray(choice.buffs) ? choice.buffs : []).forEach((op) => referenced.add(op.id));
+    });
+  };
+  const collectActions = (actions) => {
+    (Array.isArray(actions) ? actions : []).forEach((action) => {
+      collectScene(action.scene);
+      Object.values(action.sceneBySlot || {}).forEach(collectScene);
+      if (action.win && Array.isArray(action.win.buffs)) {
+        action.win.buffs.forEach((op) => referenced.add(op.id));
+      }
+    });
+  };
+  (worldRaw.rooms || []).forEach((room) => collectActions(room.actions));
+  (worldRaw.npcs || []).forEach((npc) => collectActions(npc.actions));
+  referenced.forEach((id) => {
+    assert.ok(knownIds.has(id), `world/locations.json references unknown buff "${id}"`);
+  });
+}
+
+resetWorld();
+resetBuffs();
 
 console.log("signal residue prototype validation passed");

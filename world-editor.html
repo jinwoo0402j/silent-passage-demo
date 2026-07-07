@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>월드 에디터 — 관제 잔상</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./world-editor.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <p class="eyebrow">Signal Residue · World Editor</p>
+        <h1>월드 에디터</h1>
+      </div>
+      <div class="top-actions" aria-label="문서 작업">
+        <div class="popover-host">
+          <button type="button" id="validationToggle" aria-haspopup="true" aria-expanded="false" aria-controls="validationDropdown" title="검증 결과 보기">
+            <span class="badge is-error" id="errorBadge">오류 0</span>
+            <span class="badge is-warning" id="warningBadge">경고 0</span>
+          </button>
+          <div class="validation-dropdown" id="validationDropdown" hidden>
+            <div class="validation-list" id="validationList" aria-live="polite"></div>
+          </div>
+        </div>
+        <div class="popover-host">
+          <button type="button" id="settingsButton" aria-haspopup="true" aria-expanded="false" aria-controls="settingsPopover" title="문서 설정">⚙</button>
+          <div class="settings-popover" id="settingsPopover" hidden>
+            <label class="field">
+              <span>시작 슬롯 (meta.startSlot)</span>
+              <select id="startSlotSelect"></select>
+            </label>
+            <div class="field">
+              <span class="field-label">슬롯 이름 (키는 "0"부터 고정)</span>
+              <div class="slot-name-grid" id="slotNameGrid"></div>
+            </div>
+            <div class="doc-actions">
+              <button type="button" id="reloadFileButton">파일 다시 불러오기</button>
+              <button type="button" id="discardDraftButton" class="danger-button">임시 저장본 버리기</button>
+            </div>
+          </div>
+        </div>
+        <label class="file-button" for="importFileInput">JSON Import</label>
+        <input id="importFileInput" class="visually-hidden" type="file" accept="application/json,.json">
+        <button type="button" id="exportJsonButton">JSON Export</button>
+        <button type="button" id="previewSaveButton">미리보기 저장</button>
+        <button type="button" id="previewClearButton">미리보기 해제</button>
+        <a class="action-link" id="openBuffEditorLink" href="./buff-editor.html" target="_blank" rel="noopener">버프 에디터</a>
+        <a class="action-link" id="openGameLink" href="./index.html" target="_blank" rel="noopener">게임 열기</a>
+        <span class="status-label" id="statusLabel" aria-live="polite">준비 중…</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="center-pane">
+        <section class="grid-section" id="gridSection" aria-label="장소 격자">
+          <div class="grid-toolbar">
+            <strong>MAP GRID</strong>
+            <span class="pill" id="gridSizeLabel">3×3</span>
+            <span class="pill slot-indicator" id="slotFilterIndicator">표시 시간대: —</span>
+          </div>
+          <div class="grid-scroll">
+            <div class="grid-board" id="gridBoard"></div>
+          </div>
+          <p class="grid-hint">빈 칸 클릭 = 장소 추가 · 드래그 = 이동 · Shift+화살표 = 이동 · Delete = 삭제 · Ctrl+Z = 되돌리기 · 이름 칩 클릭 = NPC 선택 · JSON 파일을 격자에 끌어다 놓으면 불러옵니다.</p>
+        </section>
+        <section class="timeline-section" id="timelineSection" aria-label="NPC 일정 타임라인">
+          <div class="timeline-toolbar">
+            <strong>SCHEDULE</strong>
+            <button type="button" id="addNpcButton">+ NPC</button>
+          </div>
+          <div class="timeline-scroll">
+            <div class="timeline-canvas" id="timelineCanvas">
+              <div class="timeline-board" id="timelineBoard"></div>
+              <svg id="timelineConnectors" aria-hidden="true"></svg>
+              <div class="timeline-popover" id="timelinePopover" hidden></div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <aside class="right-panel" aria-label="편집">
+        <section class="panel inspector-panel" id="inspectorPanel">
+          <div class="breadcrumb" id="inspectorBreadcrumb"></div>
+          <div class="inspector-body" id="inspectorBody"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="./world-editor.js"></script>
+</body>
+</html>

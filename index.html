@@ -23,10 +23,11 @@
       </div>
 
       <div class="hud" aria-label="상태">
-        <span class="reprint-tag" id="reprintTag" role="status" aria-live="polite"></span>
+        <span class="time-tag" id="dayTag">DAY 1</span>
+        <span class="time-tag" id="slotTag">아침</span>
       </div>
 
-      <button type="button" id="restartButton" class="reset" title="재출력 리셋 (R)" aria-label="리셋">⟳</button>
+      <button type="button" id="restartButton" class="reset" title="다시 시작 (R)" aria-label="리셋">⟳</button>
     </header>
 
     <section class="stage" aria-label="원정 관제 피드">
@@ -39,6 +40,9 @@
           <img id="daughterPortrait" src="./assets/ui/signal-residue/type07a-status-normal.png" alt="딸 상태 초상화 · normal">
           <figcaption>CONTROL PORTRAIT</figcaption>
         </figure>
+        <!-- 버프/디버프 스트립 — 초상화 아래 상태 네모. 비어 있으면 숨김. -->
+        <div class="ds-buffs" id="buffStrip" role="group" aria-label="상태 효과" hidden></div>
+        <div class="ds-tip" id="buffTip" hidden></div>
         <div class="ds-vitals" aria-label="딸 생체 상태">
           <div class="stat ds-stat" id="hpMeter">
             <span class="stat-k">HP</span>
@@ -51,23 +55,7 @@
             <span class="stat-v" id="mindVal">82 / 100</span>
           </div>
         </div>
-        <div class="arm-circuit" id="rightArmCircuit" data-stage="stable">
-          <div class="arm-map" aria-hidden="true">
-            <span class="arm-line arm-line-a"></span>
-            <span class="arm-line arm-line-b"></span>
-            <span class="arm-line arm-line-c"></span>
-            <span class="arm-node arm-shoulder"></span>
-            <span class="arm-node arm-elbow"></span>
-            <span class="arm-node arm-wrist"></span>
-            <span class="arm-node arm-palm"></span>
-          </div>
-          <div class="arm-meta">
-            <span class="ds-k">오른팔</span>
-            <b id="rightArmState">출력 안정</b>
-            <em id="rightArmLine">반동 회로 정상</em>
-            <span class="arm-value" id="rightArmValue">100 / 100</span>
-          </div>
-        </div>
+        <div class="ds-loot" id="lootTag" aria-label="수집물">부품 0 · 전력 0 · 단서 0</div>
       </aside>
       <div class="stage-main">
         <div class="grid" id="grid"></div>
@@ -79,16 +67,21 @@
             <p class="cb-keys" aria-hidden="true">A/D·←→ 이동 · Space/W/Z 점프 · S/↓ 슬라이드 · Shift 대시/질주 · 방향키 반동방향 + X</p>
           </div>
         </div>
+
+        <!-- 장소 체류 씬 (state.location 일 때만) — 도착 연출 → 허브. -->
+        <div class="location" id="locationOverlay" role="group" aria-label="장소" aria-hidden="true"></div>
       </div>
     </section>
 
-    <div class="choices" id="choices" role="group" aria-label="선택지" aria-hidden="true"></div>
     <div class="result" id="result" role="status" aria-live="polite" aria-hidden="true"></div>
 
-    <!-- 붕괴 오버레이 (gameOver 일 때만). 절제된 중앙 표시. -->
+    <!-- 화면 전체 버프 연출 (스캔라인 위 · 붕괴 오버레이 아래). -->
+    <div class="screen-fx" id="screenFx" aria-hidden="true"></div>
+
+    <!-- 게임 오버 오버레이 (gameOver 일 때만). 절제된 중앙 표시. -->
     <div class="collapse-overlay" id="collapseOverlay" role="alert" aria-hidden="true">
-      <p class="collapse-cause">신체 붕괴</p>
-      <p class="collapse-hint">Z — 재출력</p>
+      <p class="collapse-cause">신체 한계 — HP 소진</p>
+      <p class="collapse-hint">R — 다시 시작</p>
     </div>
   </main>
 

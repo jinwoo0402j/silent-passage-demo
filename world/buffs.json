@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "buffs": [
+    {
+      "id": "menhera",
+      "name": "멘헤라",
+      "desc": "마음이 안쪽으로 접힌다. 매 슬롯 정신력이 깎이고, 정신 피해가 더 아프다.",
+      "kind": "debuff",
+      "stackMode": "stack",
+      "maxStacks": 5,
+      "duration": null,
+      "tick": { "hp": 0, "mind": -1, "parts": 0, "power": 0, "clue": 0 },
+      "incoming": { "hpTakenPct": 0, "mindTakenPct": 25 },
+      "combat": { "bulletDamagePct": 0, "contactDamagePct": 0 },
+      "reward": { "parts": 0, "power": 0, "clue": 0 },
+      "presentation": { "badge": "MH", "icon": null, "portraitKey": "menhera", "fx": "menhera" }
+    }
+  ]
+}

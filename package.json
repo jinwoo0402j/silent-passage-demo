@@ -4,7 +4,7 @@
   "description": "윤회 : 무명 — 관제 잔상 (SIGNAL RESIDUE): CCTV 관제 렌즈로 재해석한 윤회 원정 프로토타입.",
   "main": "signal-residue.js",
   "scripts": {
-    "test": "node scripts/validate-signal-residue.mjs"
+    "test": "node scripts/validate-signal-residue.mjs && node scripts/validate-world-editor.mjs && node scripts/validate-buff-editor.mjs"
   },
   "repository": {
     "type": "git",

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>버프 에디터 — 관제 잔상</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./buff-editor.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <p class="eyebrow">Signal Residue · Buff Editor</p>
+        <h1>버프 에디터</h1>
+      </div>
+      <div class="top-actions" aria-label="문서 작업">
+        <div class="popover-host">
+          <button type="button" id="validationToggle" aria-haspopup="true" aria-expanded="false" aria-controls="validationDropdown" title="검증 결과 보기">
+            <span class="badge is-error" id="errorBadge">오류 0</span>
+            <span class="badge is-warning" id="warningBadge">경고 0</span>
+          </button>
+          <div class="validation-dropdown" id="validationDropdown" hidden>
+            <div class="validation-list" id="validationList" aria-live="polite"></div>
+          </div>
+        </div>
+        <label class="file-button" for="importFileInput">JSON 가져오기</label>
+        <input id="importFileInput" class="visually-hidden" type="file" accept="application/json,.json">
+        <button type="button" id="exportJsonButton">JSON 내보내기</button>
+        <button type="button" id="previewSaveButton">미리보기 저장</button>
+        <button type="button" id="previewClearButton">미리보기 해제</button>
+        <button type="button" id="reloadFileButton">파일 다시 불러오기</button>
+        <a class="action-link" id="openGameLink" href="./index.html" target="_blank" rel="noopener">게임 열기</a>
+        <a class="action-link" id="openWorldEditorLink" href="./world-editor.html" target="_blank" rel="noopener">월드 에디터 열기</a>
+        <span class="status-label" id="statusLabel" aria-live="polite">준비 중…</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="list-pane" aria-label="버프 목록">
+        <div class="list-toolbar">
+          <strong>BUFF CATALOG</strong>
+        </div>
+        <div class="list-scroll">
+          <div class="buff-list" id="buffList"></div>
+        </div>
+        <div class="list-actions">
+          <button type="button" id="addBuffButton">+ 버프 추가</button>
+          <button type="button" id="duplicateBuffButton">복제</button>
+          <button type="button" id="deleteBuffButton" class="danger-button">삭제</button>
+        </div>
+      </section>
+
+      <aside class="right-panel" aria-label="편집">
+        <section class="panel inspector-panel" id="inspectorPanel">
+          <div class="inspector-body" id="inspectorBody"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="./buff-editor.js"></script>
+</body>
+</html>
