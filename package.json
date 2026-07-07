@@ -1,10 +1,10 @@
 {
-  "name": "silent-passage-demo",
+  "name": "silent-passage-signal-residue",
   "version": "1.0.0",
-  "description": "2D side-view extraction action prototype focused on movement, dual-arm weapons, connected levels, and aftermath Face-off interactions.",
-  "main": "main.js",
+  "description": "윤회 : 무명 — 관제 잔상 (SIGNAL RESIDUE): CCTV 관제 렌즈로 재해석한 윤회 원정 프로토타입.",
+  "main": "signal-residue.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node scripts/validate-signal-residue.mjs"
   },
   "repository": {
     "type": "git",

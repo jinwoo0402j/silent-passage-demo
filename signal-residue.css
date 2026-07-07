@@ -39,7 +39,7 @@ body {
   position: fixed;
   inset: 0;
   z-index: 0;
-  background: url("./assets/backgrounds/title-flooded-city-dawn.png") center 30% / cover no-repeat;
+  background: url("./assets/ui/signal-residue/title-flooded-city-dawn.png") center 30% / cover no-repeat;
   filter: blur(24px) saturate(0.35) brightness(0.5);
   opacity: 0.1;
   pointer-events: none;
@@ -329,12 +329,247 @@ body {
   flex: 1;
   min-height: 0;
   display: grid;
+  grid-template-columns: clamp(300px, 18vw, 360px) minmax(0, 720px);
+  align-items: start;
+  justify-content: start;
+  gap: clamp(12px, 2.2vw, 24px);
+  padding: clamp(8px, 1.6vw, 22px) clamp(14px, 2vw, 32px) clamp(10px, 2.5vw, 30px);
+}
+
+.stage-main {
+  position: relative;
+  width: min(720px, 100%);
+  min-width: 0;
+  min-height: 348px;
+  align-self: center;
+  display: grid;
   place-items: center;
-  padding: clamp(10px, 2.5vw, 30px);
+}
+
+.daughter-status {
+  position: relative;
+  z-index: 18;
+  width: 100%;
+  align-self: start;
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    "head"
+    "portrait"
+    "vitals"
+    "arm";
+  align-items: start;
+  gap: 0;
+  padding: 10px;
+  border: 1px solid rgba(120, 198, 201, 0.28);
+  border-radius: 5px;
+  background:
+    linear-gradient(180deg, rgba(120, 198, 201, 0.055), transparent 52%),
+    rgba(8, 13, 14, 0.84);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.025), 0 16px 32px rgba(0, 0, 0, 0.24);
+}
+.daughter-status::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: repeating-linear-gradient(180deg, transparent 0 5px, rgba(120, 198, 201, 0.035) 5px 6px);
+  opacity: 0.8;
+}
+.ds-head {
+  position: relative;
+  z-index: 1;
+  grid-area: head;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font: 700 9px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.11em;
+  color: var(--faint);
+}
+.ds-head b {
+  color: var(--live);
+  font-size: 8px;
+}
+.ds-portrait {
+  position: relative;
+  z-index: 1;
+  grid-area: portrait;
+  margin: 0;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 4px 4px 0 0;
+  border: 1px solid rgba(120, 198, 201, 0.32);
+  background: #070b0c;
+}
+.ds-portrait img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  filter: saturate(0.86) contrast(1.05);
+}
+.ds-portrait::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 0 48%, rgba(255, 255, 255, 0.08) 50%, transparent 52%),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 5px);
+  mix-blend-mode: screen;
+  opacity: 0.32;
+}
+.ds-portrait figcaption {
+  position: absolute;
+  left: 7px;
+  bottom: 6px;
+  z-index: 2;
+  font: 700 8px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.12em;
+  color: rgba(237, 240, 237, 0.72);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+.daughter-status[data-portrait="anxious"] .ds-portrait { border-color: rgba(158, 180, 229, 0.48); }
+.daughter-status[data-portrait="hurt"] .ds-portrait { border-color: rgba(212, 106, 102, 0.56); }
+.daughter-status[data-portrait="combined"] .ds-portrait {
+  border-color: rgba(214, 173, 98, 0.58);
+  box-shadow: 0 0 18px rgba(212, 106, 102, 0.14);
+}
+.ds-vitals {
+  position: relative;
+  z-index: 1;
+  grid-area: vitals;
+  display: grid;
+  gap: 1px;
+  padding: 0;
+  border: 1px solid rgba(6, 17, 19, 0.95);
+  border-top: 0;
+  border-radius: 0 0 4px 4px;
+  overflow: hidden;
+  background: rgba(4, 11, 13, 0.92);
+}
+.ds-stat {
+  position: relative;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 64px;
+  gap: 8px;
+  align-items: center;
+  min-height: 31px;
+  padding: 5px 9px;
+  background: #126179;
+  color: #f4fbfb;
+}
+.ds-stat .stat-k { display: block; }
+.ds-stat .stat-k {
+  font: 700 16px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.04em;
+  color: #f4fbfb;
+}
+.ds-stat .stat-bar {
+  width: 100%;
+  height: 4px;
+  background: rgba(1, 10, 13, 0.48);
+}
+.ds-stat .stat-v {
+  min-width: 0;
+  font-size: 9px;
+  color: rgba(244, 251, 251, 0.82);
+  text-align: right;
+}
+.arm-circuit {
+  border: 1px solid rgba(82, 100, 103, 0.36);
+  border-radius: 4px;
+  background: rgba(10, 14, 15, 0.72);
+}
+.ds-k {
+  font: 700 9px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.14em;
+  color: var(--faint);
+}
+.arm-meta b {
+  font: 700 12px/1.2 "Segoe UI", "Malgun Gothic", Arial, sans-serif;
+  color: var(--text);
+}
+.arm-meta em {
+  font: 600 10px/1.25 "Segoe UI", "Malgun Gothic", Arial, sans-serif;
+  color: var(--muted);
+  font-style: normal;
+}
+.arm-circuit {
+  position: relative;
+  z-index: 1;
+  grid-area: arm;
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  margin-top: 8px;
+  padding: 8px;
+  --arm-color: var(--live);
+  --arm-fill: 100%;
+}
+.arm-circuit[data-stage="strained"] { --arm-color: var(--admin); }
+.arm-circuit[data-stage="critical"],
+.arm-circuit[data-stage="offline"] { --arm-color: var(--danger); }
+.arm-map {
+  position: relative;
+  height: 54px;
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, rgba(120, 198, 201, 0.08) 1px, transparent 1px) 0 0 / 14px 14px,
+    linear-gradient(180deg, rgba(120, 198, 201, 0.06) 1px, transparent 1px) 0 0 / 14px 14px,
+    rgba(4, 8, 9, 0.68);
+  overflow: hidden;
+}
+.arm-line,
+.arm-node {
+  position: absolute;
+  display: block;
+  background: var(--arm-color);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--arm-color) 48%, transparent);
+}
+.arm-line { height: 2px; transform-origin: left center; opacity: 0.8; }
+.arm-line-a { left: 15px; top: 16px; width: 34px; transform: rotate(16deg); }
+.arm-line-b { left: 43px; top: 27px; width: 28px; transform: rotate(27deg); }
+.arm-line-c { left: 63px; top: 40px; width: 17px; transform: rotate(-8deg); }
+.arm-node {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid rgba(237, 240, 237, 0.36);
+}
+.arm-shoulder { left: 11px; top: 12px; }
+.arm-elbow { left: 44px; top: 23px; }
+.arm-wrist { left: 69px; top: 37px; }
+.arm-palm { left: 80px; top: 34px; width: 13px; height: 13px; }
+.arm-circuit[data-stage="offline"] .arm-line,
+.arm-circuit[data-stage="offline"] .arm-node { opacity: 0.26; box-shadow: none; }
+.arm-meta {
+  display: grid;
+  gap: 3px;
+}
+.arm-meta::after {
+  content: "";
+  display: block;
+  width: var(--arm-fill);
+  height: 3px;
+  margin-top: 3px;
+  border-radius: 999px;
+  background: var(--arm-color);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--arm-color) 42%, transparent);
+  transition: width 0.35s ease, background 0.35s ease;
+}
+.arm-value {
+  font: 700 10px/1 Consolas, "D2Coding", monospace;
+  letter-spacing: 0.08em;
+  color: var(--arm-color);
+  font-variant-numeric: tabular-nums;
 }
 .grid {
   position: relative;
-  width: min(720px, 100%);
+  width: 100%;
   display: grid;
   grid-template-columns: repeat(3, minmax(96px, 1fr));
   grid-auto-rows: minmax(108px, 1fr);
@@ -548,11 +783,11 @@ body {
 }
 .combat.is-on { display: grid; }
 
-/* 전투 무대: 내부 좌표 640x260 을 스케일. 박스 프로토타입. */
+/* 전투 무대: signal-residue 자체 480x270 캔버스. */
 .cb-arena {
   position: relative;
-  width: min(640px, 100%);
-  aspect-ratio: 640 / 260;
+  width: min(480px, 100%);
+  aspect-ratio: 16 / 9;
   background:
     linear-gradient(180deg, rgba(120, 198, 201, 0.03), transparent 60%),
     linear-gradient(135deg, #10171a, #090d0f);
@@ -560,87 +795,27 @@ body {
   border-radius: 5px;
   overflow: hidden;
 }
-/* 640x260 고정 좌표 스테이지 — JS drawCombat 이 컨테이너 폭에 맞춰 scale(--cb-scale). */
-.cb-scale {
+.cb-canvas {
   position: absolute;
-  top: 0; left: 0;
-  width: 640px; height: 260px;
-  transform-origin: 0 0;
-  transform: scale(var(--cb-scale, 1));
-}
-
-.cb-floor {
-  position: absolute;
-  left: 0; right: 0;
-  top: 210px;            /* floor = 210 (로컬 좌표) */
-  height: 2px;
-  background: var(--line-strong);
-  opacity: 0.8;
-}
-
-.cb-player {
-  position: absolute;
-  top: 0; left: 0;
-  width: 26px; height: 34px;
-  background: var(--live);
-  border-radius: 3px;
-  box-shadow: 0 0 10px rgba(120, 198, 201, 0.35);
-  will-change: transform;
-}
-.cb-player.is-invuln { opacity: 0.35; box-shadow: 0 0 0 2px var(--warm); }
-/* 반동 궤적 = 공격 판정 창. 몸 자체가 무기임을 알리는 발광 포즈. */
-.cb-player.is-recoil { background: var(--warm); box-shadow: 0 0 14px rgba(203, 182, 164, 0.6); }
-
-.cb-enemy {
-  position: absolute;
-  top: 0; left: 0;
-  width: 34px; height: 46px;
-  background: var(--danger);
-  border-radius: 3px;
-  box-shadow: 0 0 10px rgba(212, 106, 102, 0.3);
-  will-change: transform;
-}
-.cb-enemy.is-hit { background: #f0a09c; box-shadow: 0 0 16px rgba(212, 106, 102, 0.7); }
-.cb-enemy.is-subdued { background: var(--faint); opacity: 0.45; box-shadow: none; }
-
-.cb-bullets { position: absolute; top: 0; left: 0; }
-.cb-bullet {
-  position: absolute;
-  top: 0; left: 0;
-  width: 14px; height: 14px;
-  border-radius: 50%;
-  background: var(--danger);
-  box-shadow: 0 0 8px rgba(212, 106, 102, 0.6);
-}
-
-/* 제압 게이지 — 상단 가로 바 */
-.cb-stagger {
-  position: absolute;
-  top: 10px; left: 12px; right: 12px;
-  height: 6px;
-  border-radius: 999px;
-  background: #0e1416;
-  overflow: hidden;
-  border: 1px solid var(--line);
-}
-.cb-stagger i {
-  display: block;
-  height: 100%;
+  inset: 0;
   width: 100%;
-  background: linear-gradient(90deg, var(--danger), var(--admin));
-  transition: width 0.12s linear;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
 }
-
 .cb-keys {
   position: absolute;
   bottom: 8px; left: 0;
-  width: 640px;
+  width: 100%;
   margin: 0;
   text-align: center;
   font: 600 11px/1 Consolas, "D2Coding", monospace;
   letter-spacing: 0.08em;
   color: var(--faint);
   opacity: 0.7;
+  z-index: 2;
+  pointer-events: none;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
 .cb-prompt {
   position: absolute;
@@ -713,6 +888,43 @@ body {
 }
 
 /* ── 반응형 ──────────────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 10px;
+  }
+  .daughter-status {
+    width: min(430px, 100%);
+    justify-self: center;
+    grid-template-columns: 92px minmax(0, 1fr);
+    grid-template-areas:
+      "head head"
+      "portrait vitals"
+      "arm arm";
+    align-items: stretch;
+  }
+  .ds-head { grid-area: head; }
+  .ds-portrait { grid-area: portrait; align-self: stretch; }
+  .ds-vitals { grid-area: vitals; }
+  .arm-circuit {
+    grid-area: arm;
+    grid-template-columns: 82px minmax(0, 1fr);
+    align-items: center;
+  }
+  .arm-map { height: 54px; }
+  .arm-line-a { left: 15px; top: 16px; width: 34px; }
+  .arm-line-b { left: 43px; top: 27px; width: 28px; }
+  .arm-line-c { left: 63px; top: 40px; width: 17px; }
+  .arm-shoulder { left: 11px; top: 12px; }
+  .arm-elbow { left: 44px; top: 23px; }
+  .arm-wrist { left: 69px; top: 37px; }
+  .arm-palm { left: 80px; top: 34px; }
+  .stage-main {
+    width: min(720px, 100%);
+    min-height: 284px;
+  }
+}
 @media (max-width: 640px) {
   .signal-bar { flex-wrap: wrap; gap: 8px 12px; }
   .hud { flex: 1 0 100%; justify-content: flex-start; order: 3; gap: 14px; }
@@ -725,6 +937,7 @@ body {
   .glyph svg { width: 24px; height: 24px; }
   .feed { font-size: 10px; letter-spacing: 0.1em; }
   .stat-k { display: none; }
+  .ds-stat .stat-k { display: block; }
 }
 
 /* ── 접근성: 모션 최소화 ─────────────────────────────────────────── */

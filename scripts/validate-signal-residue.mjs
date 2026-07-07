@@ -34,6 +34,37 @@ const initial = api.createState();
 assert.equal(initial.integrity, 100, "HP starts at 100");
 assert.equal(initial.stability, 82, "정신력 starts at 82");
 assert.equal(initial.pending, null);
+assert.equal(initial.rightArm, 100, "right arm starts at 100");
+assert.equal(initial.statusEvent, null, "status event starts empty");
+
+// ── 딸 상태판: 초상화/오른팔 판정 순수 헬퍼 ─────────────────────────────
+assert.equal(api.getPortraitKey(initial, 0), "normal", "healthy daughter status uses normal portrait");
+const anxiousStatus = api.clone(initial);
+anxiousStatus.stability = 54;
+assert.equal(api.getPortraitKey(anxiousStatus, 0), "anxious", "mental threshold selects anxious portrait");
+const hurtStatus = api.clone(initial);
+hurtStatus.integrity = 69;
+assert.equal(api.getPortraitKey(hurtStatus, 0), "hurt", "body threshold selects hurt portrait");
+const armHurtStatus = api.clone(initial);
+armHurtStatus.rightArm = 69;
+assert.equal(api.getPortraitKey(armHurtStatus, 0), "hurt", "right arm threshold also selects hurt portrait");
+const combinedStatus = api.clone(initial);
+combinedStatus.stability = 54;
+combinedStatus.rightArm = 69;
+assert.equal(api.getPortraitKey(combinedStatus, 0), "combined", "mental+physical thresholds select combined portrait");
+const eventStatus = api.clone(initial);
+eventStatus.statusEvent = { portraitKey: "hurt", until: 1600 };
+assert.equal(api.getPortraitKey(eventStatus, 800), "hurt", "recent status event overrides threshold portrait");
+assert.equal(api.getPortraitKey(eventStatus, 1601), "normal", "expired status event falls back to thresholds");
+assert.equal(api.getRightArmStage(100).key, "stable");
+assert.equal(api.getRightArmStage(69).key, "strained");
+assert.equal(api.getRightArmStage(39).key, "critical");
+assert.equal(api.getRightArmStage(0).key, "offline");
+const armDirectDamage = api.clone(initial);
+api.applyRightArmDamage(armDirectDamage, 10, "force", 0);
+assert.equal(armDirectDamage.rightArm, 90, "applyRightArmDamage subtracts the requested amount");
+assert.equal(armDirectDamage.statusEvent.portraitKey, "combined", "forced arm damage queues combined event portrait");
+assert.equal(api.getDaughterStatus(armDirectDamage, 800).rightArmStage.key, "stable", "status helper exposes right arm stage");
 
 // ── 선택지 + 성공 확률 ──────────────────────────────────────────────────
 const combatChoices = api.chances(initial, "combat");
@@ -90,6 +121,8 @@ assert.equal(forced.ethics, 13, "forcing contaminates ethics");
 assert.equal(forced.trust, 57, "forcing costs the child's trust (-9)");
 assert.equal(forced.mode, "grid", "forcing a non-combat room resolves instantly (no combat)");
 assert.ok(forced.pendingLoot.parts > careful.pendingLoot.parts, "forcing yields the big reward");
+assert.equal(forced.rightArm, 90, "force command costs right arm output by 10");
+assert.equal(forced.lastEvent.rightArm, 10, "force result records right arm damage");
 
 // ── 실패 시 HP 0 → 신체 붕괴(2단계: 재출력 대기) ────────────────────────
 // (즉시 판정 경로 확인은 드론 아닌 방으로. 전투 중 붕괴는 아래 별도.)
@@ -108,6 +141,8 @@ const reprinted = api.simulateReprint(bodyCollapse);
 assert.equal(reprinted.reprints, 1);
 assert.equal(reprinted.integrity, 94, "HP recovery cap after 1 re-print (100 - 6)");
 assert.equal(reprinted.stability, 75, "정신력 recovery cap after 1 re-print (90 - 15)");
+assert.equal(reprinted.rightArm, 94, "right arm recovers to the same cap as HP after re-print");
+assert.equal(reprinted.statusEvent, null, "re-print clears transient status portrait event");
 assert.equal(reprinted.gameOver, false, "reprint clears gameOver");
 assert.equal(reprinted.currentId, "start", "reprint returns to 회수 지점");
 assert.deepEqual(reprinted.visited, ["start"], "reprint resets progress");
@@ -194,6 +229,10 @@ const atLock = api.clone(initial);
 Object.assign(atLock, { currentId: "locked", visited: ["start", "safe", "combat"], pending: { roomId: "locked" } });
 const lockForce = api.simulateChoose(atLock, "force", WIN);
 assert.equal(lockForce.lastEvent.line, lockRoom.lines.force, "locked room uses the force line");
+assert.equal(lockForce.rightArm, 90, "locked force success still costs right arm by 10");
+const lockForceFail = api.simulateChoose(atLock, "force", LOSE);
+assert.equal(lockForceFail.rightArm, 76, "locked barrier failure costs force 10 + barrier failure 14");
+assert.equal(lockForceFail.lastEvent.rightArm, 24, "locked failure result records both right arm costs");
 
 // ── 이동하면 결과판이 사라진다: lastEvent 클리어 + 방 해결 유지 ──────────
 const afterMove = api.simulateStep(safeWin, 0, -1); // safe(해결) → memory
@@ -236,6 +275,8 @@ assert.equal(forceCombat.combatCtx.forced, true);
 assert.equal(forceCombat.forced, 1, "force still counts");
 assert.equal(forceCombat.ethics, 13, "force still contaminates ethics on combat launch");
 assert.equal(forceCombat.trust, 55, "force still costs trust on combat launch");
+assert.equal(forceCombat.rightArm, 90, "force combat launch costs right arm by 10");
+assert.equal(forceCombat.statusEvent.portraitKey, "combined", "force combat launch queues combined portrait event");
 assert.equal(forceCombat.visited.includes("combat"), false, "still unresolved until combat won");
 
 // 조심히 → 전투 없이 즉시 해결(기존).
@@ -247,9 +288,12 @@ assert.ok(carefulCombat.lastEvent && carefulCombat.lastEvent.success, "careful u
 // ── 전투 피해: 탄막(-8) / 접촉(-10) → integrity 감소, 0 이하 → 신체 붕괴 ──
 const bulletHit = api.simulateCombatHit(pushCombat, "bullet");
 assert.equal(bulletHit.integrity, pushCombat.integrity - 8, "bullet costs 8 HP");
+assert.equal(bulletHit.rightArm, pushCombat.rightArm - 6, "combat bullet hit costs right arm by 6");
+assert.equal(bulletHit.statusEvent.portraitKey, "hurt", "combat hit queues hurt portrait event");
 assert.equal(bulletHit.mode, "combat", "hit does not end combat while HP remains");
 const contactHit = api.simulateCombatHit(pushCombat, "contact");
 assert.equal(contactHit.integrity, pushCombat.integrity - 10, "contact costs 10 HP");
+assert.equal(contactHit.rightArm, pushCombat.rightArm - 6, "combat contact hit costs right arm by 6");
 
 // HP 가 낮을 때 전투 피격 → 신체 붕괴(gameOver).
 const combatLowHp = api.clone(pushCombat); combatLowHp.integrity = 6;
@@ -300,6 +344,24 @@ assert.deepEqual(api.recoilDirFor(0, 1), { x: 0, y: -1 }, "shot down(+y) → rec
 const T = api.combatTuning;
 assert.ok(T.recoilForce > 14, "recoil impulse is stronger than a normal jump (14)");
 
+{
+  const bodyRight = api.getCombatRecoilBodyDirection({ ArrowRight: true }, -1);
+  assert.deepEqual(bodyRight, { x: 1, y: 0 }, "ArrowRight is the desired body recoil direction");
+  const shotFromRight = api.getKeyboardShotDirection({ ArrowRight: true }, -1);
+  assert.deepEqual(shotFromRight, { x: -1, y: 0 }, "ArrowRight fires the shot left so the body recoils right");
+  const bodyUp = api.getCombatRecoilBodyDirection({ ArrowUp: true }, 1);
+  assert.deepEqual(bodyUp, { x: 0, y: -1 }, "ArrowUp is the desired body recoil direction");
+  const shotFromUp = api.getKeyboardShotDirection({ ArrowUp: true }, 1);
+  assert.deepEqual(shotFromUp, { x: 0, y: 1 }, "ArrowUp fires the shot down so the body recoils up");
+  const jumpOnly = api.getKeyboardShotDirection({ KeyW: true }, -1);
+  assert.deepEqual(jumpOnly, { x: 1, y: 0 }, "KeyW is jump input; no arrow means shot opposite facing");
+  const downLeft = api.getKeyboardShotDirection({ ArrowLeft: true, ArrowDown: true }, 1);
+  assert.ok(downLeft.x > 0 && downLeft.y < 0, "mixed keyboard recoil direction fires the opposite shot");
+  assert.ok(Math.abs(Math.hypot(downLeft.x, downLeft.y) - 1) < 1e-9, "keyboard shot direction is normalized");
+  const fallback = api.getKeyboardShotDirection({}, -1);
+  assert.deepEqual(fallback, { x: 1, y: 0 }, "no direction shoots opposite facing so recoil follows facing");
+}
+
 // 오른쪽으로 쏘면 몸은 왼쪽으로 튕긴다 → vx 가 더 음수(조준과 반대). 앞으로 대시면 vx 가 양수가 됨(금지).
 {
   const r = api.applyRecoilVelocity(0, 0, 1, 0);
@@ -338,6 +400,146 @@ for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]]) {
   assert.equal(capUp.vy, -T.maxRecoilUp, "upward velocity clamped to -maxRecoilUp");
   const capFall = api.applyRecoilVelocity(0, 999, 0, -1);
   assert.equal(capFall.vy, T.maxRecoilFall, "downward velocity clamped to +maxRecoilFall");
+}
+
+// Portable combat physics: deterministic, seconds-based, no rAF required.
+assert.equal(api.approach(0, 10, 4), 4, "approach moves upward by amt");
+assert.equal(api.approach(9, 10, 4), 10, "approach clamps upward at target");
+assert.equal(api.approach(10, 0, 4), 6, "approach moves downward by amt");
+assert.equal(api.approach(1, 0, 4), 0, "approach clamps downward at target");
+
+{
+  const sim = api.createCombatState();
+  assert.equal("mouseX" in sim.input, false, "combat does not store mouse aim x");
+  assert.equal("mouseY" in sim.input, false, "combat does not store mouse aim y");
+  api.stepCombatPhysics(sim, { jumpPressed: true }, 0);
+  assert.equal(sim.player.vy, T.jumpVelocity, "jump sets vy=-920 before gravity on dash-free frame");
+  assert.equal(sim.player.onGround, false, "jump leaves the ground");
+}
+
+{
+  const sim = api.createCombatState();
+  for (let i = 0; i < 9; i += 1) {
+    api.stepCombatPhysics(sim, { moveAxis: 1, sprintHeld: true }, T.sprintBuildTime / 9);
+  }
+  assert.equal(sim.player.sprintCharge, 1, "Shift hold builds sprint charge with movement");
+  assert.ok(sim.player.vx > T.runSpeed, "sprint target exceeds run speed");
+}
+
+{
+  const sim = api.createCombatState();
+  sim.player.vx = T.slideMinSpeed;
+  api.stepCombatPhysics(sim, { moveAxis: 1, crouchPressed: true, crouchHeld: true }, 0);
+  assert.equal(sim.player.height, T.crouchHeight, "S/Down starts crouch-height slide");
+  assert.ok(sim.player.slideTimer > 0, "slide timer starts from crouch press at speed");
+  assert.ok(Math.abs(sim.player.vx) > T.slideMinSpeed, "slide preserves and boosts speed");
+}
+
+{
+  const sim = api.createCombatState();
+  api.stepCombatPhysics(sim, { crouchHeld: true }, 0);
+  assert.equal(sim.player.height, T.crouchHeight, "holding S/Down crouches on ground");
+  api.stepCombatPhysics(sim, { crouchHeld: false }, 0);
+  assert.equal(sim.player.height, T.playerH, "releasing S/Down exits crouch");
+}
+
+{
+  const sim = api.createCombatState();
+  sim.player.y -= 20;
+  sim.player.onGround = false;
+  api.stepCombatPhysics(sim, {}, 0.016);
+  assert.equal(Number(sim.player.vy.toFixed(3)), Number((T.gravity * 0.016).toFixed(3)), "gravity integrates in px/s^2");
+}
+
+{
+  const sim = api.createCombatState();
+  api.startCombatDash(sim, 1);
+  api.stepCombatPhysics(sim, {}, 0.033);
+  api.stepCombatPhysics(sim, {}, T.dashWindup - 0.033);
+  api.stepCombatPhysics(sim, {}, 0.001);
+  assert.ok(Math.abs(sim.player.vx - T.dashSpeed) < 1e-6, "dash active speed is 124/0.095 px/s");
+  assert.ok(Math.abs(T.dashSpeed - 1305.2631578947369) < 1e-9, "dash speed matches portable spec");
+}
+
+{
+  const sim = api.createCombatState();
+  sim.player.y -= 20;
+  sim.player.onGround = false;
+  api.startCombatDash(sim, 0, -1);
+  api.stepCombatPhysics(sim, {}, 0.033);
+  api.stepCombatPhysics(sim, {}, T.dashWindup - 0.033);
+  api.stepCombatPhysics(sim, {}, 0.001);
+  assert.ok(sim.player.vy < 0, "air dash can use ArrowUp direction");
+  assert.ok(Math.abs(sim.player.vy + T.dashSpeed) < 1e-6, "directional air dash uses main dash speed");
+}
+
+{
+  const sim = api.createCombatState();
+  api.stepCombatPhysics(sim, {
+    firePressed: true,
+    shotDir: api.getKeyboardShotDirection({ ArrowRight: true }, sim.player.facing),
+  }, 0);
+  assert.equal(sim.player.vx, T.recoilForce, "Right+X recoils the body right in the main-game control model");
+  assert.equal(sim.shots.length, 1, "keyboard fire creates a shot effect");
+  assert.equal(sim.rightArmDamageQueued, 1, "each X recoil queues right arm damage by 1");
+}
+
+{
+  const sim = api.createCombatState();
+  api.stepCombatPhysics(sim, {
+    firePressed: true,
+    shotDir: api.getKeyboardShotDirection({ ArrowLeft: true }, sim.player.facing),
+  }, 0);
+  assert.equal(sim.player.vx, -T.recoilForce, "Left+X fires right and recoils the body left");
+  assert.equal(sim.enemy.stagger, 100 - T.shotStaggerDamage, "Left+X shoots the right-side drone");
+}
+
+{
+  const sim = api.createCombatState();
+  const fired = api.performCombatRecoilShot(sim, { x: 1, y: 0 });
+  assert.equal(sim.player.vx, -T.recoilForce, "recoil shot right pushes body left");
+  assert.equal(sim.rightArmDamageQueued, 1, "manual recoil shot queues right arm damage by 1");
+  assert.deepEqual(fired.hits.map((hit) => hit.source), ["shot"], "shot segment hits the drone in the aim direction");
+  assert.equal(sim.enemy.stagger, 100 - T.shotStaggerDamage, "shot hit reduces stagger");
+  api.stepCombatPhysics(sim, { moveAxis: 1, dashPressed: true }, 0.016);
+  assert.equal(sim.player.dashWindupTimer, 0, "dash input ignored during recoil lock");
+  assert.ok(sim.player.vx < -T.recoilForce + 20, "movement does not overwrite recoil inertia during lock");
+  assert.equal(sim.player.recoilMovementLocked, true, "recoil lock remains active inside recoil timer");
+}
+
+{
+  const sim = api.createCombatState();
+  Object.assign(sim.enemy, {
+    x: 160,
+    y: 100,
+    vx: 0,
+    patrolLeft: 160,
+    patrolRight: 160,
+    stagger: 100,
+  });
+  const fired = api.performCombatRecoilShot(sim, { x: 1, y: 0 });
+  assert.deepEqual(fired.hits.map((hit) => hit.source), ["blast"], "close blast can hit a target outside the shot line");
+  assert.equal(sim.enemy.stagger, 100 - T.blastStaggerDamage, "blast hit reduces stagger");
+}
+
+{
+  const sim = api.createCombatState();
+  Object.assign(sim.enemy, {
+    x: 10,
+    y: T.floor - T.enemyH,
+    vx: 0,
+    patrolLeft: 10,
+    patrolRight: 10,
+    stagger: 100,
+  });
+  const fired = api.performCombatRecoilShot(sim, { x: 1, y: 0 });
+  assert.equal(fired.hits.length, 0, "recoil body path starts with no shot/blast hit");
+  api.stepCombatPhysics(sim, { applyHit: false }, 0.033);
+  assert.ok(
+    sim.player.x < sim.enemy.x + sim.enemy.width && sim.player.x + sim.player.width > sim.enemy.x,
+    "recoil movement overlaps the enemy body"
+  );
+  assert.equal(sim.enemy.stagger, 100, "body overlap during recoil is not an attack hit");
 }
 
 console.log("signal residue prototype validation passed");

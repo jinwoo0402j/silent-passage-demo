@@ -1,9 +1,6 @@
 .DS_Store
 Thumbs.db
-mac-local-build/
 tmp/
-test-results/
-.codex-screens/
 .vercel
 .claude/
 .agents/

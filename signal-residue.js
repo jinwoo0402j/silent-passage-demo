@@ -1,4 +1,4 @@
-/*
+﻿/*
  * 관제 잔상 (SIGNAL RESIDUE)
  * 윤회 : 무명 — 외부 던전 원정 그리드, 관제 모니터 렌즈.
  *
@@ -81,8 +81,21 @@
   const COMBAT = {
     enemyStagger: 100,      // 제압 게이지 최대
     bulletDamage: 8,        // 탄막 피격 → integrity -8
-    contactDamage: 10,      // 적 접촉 → integrity -10
-    reboundAttackDamage: 25 // X 반동 공격 명중 → enemyStagger -25
+    contactDamage: 10       // 적 접촉 → integrity -10
+  };
+
+  const STATUS_EVENT_MS = 1600;
+  const RIGHT_ARM_DAMAGE = {
+    recoil: 1,
+    combatHit: 6,
+    force: 10,
+    lockedFail: 14,
+  };
+  const STATUS_PORTRAITS = {
+    normal: "./assets/ui/signal-residue/type07a-status-normal.png",
+    anxious: "./assets/ui/signal-residue/type07a-status-anxious.png",
+    hurt: "./assets/ui/signal-residue/type07a-status-hurt.png",
+    combined: "./assets/ui/signal-residue/type07a-status-combined.png",
   };
 
   const INITIAL_STATE = {
@@ -94,6 +107,8 @@
     securedLoot: { parts: 0, power: 0, clue: 0 },
     integrity: 100,      // HP — 신체 내구도. 0 이면 신체 붕괴.
     stability: 82,       // 정신력 — 자아 안정도. 0 이면 자아 붕괴.
+    rightArm: 100,       // 오른팔 출력 회로. v1은 오른팔만 별도 추적.
+    statusEvent: null,   // { portraitKey, until } — 최근 사건 표정 우선 표시.
     trust: 64,
     adminTrust: 45,
     ethics: 0,
@@ -111,6 +126,7 @@
   };
 
   let state = clone(INITIAL_STATE);
+  let statusRefreshTimer = 0;
 
   // ── 순수 헬퍼 ──────────────────────────────────────────────────────────
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
@@ -139,6 +155,121 @@
     return Math.abs(room.x - h.x) + Math.abs(room.y - h.y);
   }
   function clamp(v) { return Math.max(0, Math.min(100, Math.round(v))); }
+  function getNowMs() {
+    return typeof performance !== "undefined" && typeof performance.now === "function"
+      ? performance.now()
+      : Date.now();
+  }
+  function statusValue(v, fallback = 100) {
+    return Number.isFinite(v) ? clamp(v) : fallback;
+  }
+
+  function getRightArmStage(value) {
+    const v = statusValue(value);
+    if (v <= 0) return { key: "offline", label: "출력 끊김", line: "오른팔 응답 없음" };
+    if (v < 40) return { key: "critical", label: "손상", line: "회로 노이즈 증가" };
+    if (v < 70) return { key: "strained", label: "열화", line: "손끝 떨림 감지" };
+    return { key: "stable", label: "출력 안정", line: "반동 회로 정상" };
+  }
+
+  function getBodyStage(value) {
+    const v = statusValue(value);
+    if (v <= 0) return { key: "collapse", label: "신체 붕괴", line: "재출력 대기" };
+    if (v < 40) return { key: "critical", label: "붕괴 임계", line: "통증 신호 과다" };
+    if (v < 70) return { key: "strained", label: "손상 누적", line: "운동 오차 증가" };
+    return { key: "stable", label: "육체 안정", line: "활력 징후 유지" };
+  }
+
+  function getMindStage(value) {
+    const v = statusValue(value, 82);
+    if (v <= 0) return { key: "collapse", label: "자아 붕괴", line: "응답 패턴 소실" };
+    if (v < 30) return { key: "critical", label: "자아 균열", line: "공포 반응 과다" };
+    if (v < 55) return { key: "anxious", label: "불안정", line: "호흡 리듬 흔들림" };
+    return { key: "stable", label: "자아 안정", line: "대화 응답 유지" };
+  }
+
+  function isStatusEventActive(statusEvent, nowMs) {
+    return !!statusEvent &&
+      typeof statusEvent.portraitKey === "string" &&
+      Number.isFinite(statusEvent.until) &&
+      nowMs < statusEvent.until;
+  }
+
+  function getBasePortraitKey(inputState) {
+    const hp = statusValue(inputState && inputState.integrity);
+    const mind = statusValue(inputState && inputState.stability, 82);
+    const rightArm = statusValue(inputState && inputState.rightArm);
+    const mentalBad = mind < 55;
+    const physicalBad = hp < 70 || rightArm < 70;
+    if (mentalBad && physicalBad) return "combined";
+    if (mentalBad) return "anxious";
+    if (physicalBad) return "hurt";
+    return "normal";
+  }
+
+  function getPortraitKey(inputState, nowMs = getNowMs()) {
+    const event = inputState && inputState.statusEvent;
+    if (isStatusEventActive(event, nowMs) && STATUS_PORTRAITS[event.portraitKey]) {
+      return event.portraitKey;
+    }
+    return getBasePortraitKey(inputState || INITIAL_STATE);
+  }
+
+  function getDaughterStatus(inputState, nowMs = getNowMs()) {
+    const source = inputState || INITIAL_STATE;
+    const portraitKey = getPortraitKey(source, nowMs);
+    const rightArm = statusValue(source.rightArm);
+    const integrity = statusValue(source.integrity);
+    const stability = statusValue(source.stability, 82);
+    return {
+      portraitKey,
+      portraitSrc: STATUS_PORTRAITS[portraitKey],
+      eventActive: isStatusEventActive(source.statusEvent, nowMs),
+      integrity,
+      stability,
+      rightArm,
+      bodyStage: getBodyStage(integrity),
+      mindStage: getMindStage(stability),
+      rightArmStage: getRightArmStage(rightArm),
+    };
+  }
+
+  function scheduleStatusEventRefresh(until) {
+    if (typeof window === "undefined" || typeof window.setTimeout !== "function") return;
+    if (!Number.isFinite(until)) return;
+    if (statusRefreshTimer) window.clearTimeout(statusRefreshTimer);
+    const delay = Math.max(0, until - getNowMs()) + 24;
+    statusRefreshTimer = window.setTimeout(() => {
+      statusRefreshTimer = 0;
+      renderIfMounted();
+    }, delay);
+  }
+
+  function queueStatusEvent(targetState, portraitKey, nowMs = getNowMs()) {
+    if (!targetState || !STATUS_PORTRAITS[portraitKey]) return targetState;
+    targetState.statusEvent = { portraitKey, until: nowMs + STATUS_EVENT_MS };
+    scheduleStatusEventRefresh(targetState.statusEvent.until);
+    return targetState;
+  }
+
+  function setStatusEventFromDamage(targetState, damage = {}, nowMs = getNowMs()) {
+    const physical = (damage.hp || 0) > 0 || (damage.arm || 0) > 0;
+    const mental = (damage.mind || 0) > 0 || !!damage.forced;
+    if (physical && mental) return queueStatusEvent(targetState, "combined", nowMs);
+    if (mental) return queueStatusEvent(targetState, "anxious", nowMs);
+    if (physical) return queueStatusEvent(targetState, "hurt", nowMs);
+    return targetState;
+  }
+
+  function applyRightArmDamage(targetState, amount, eventKind = "arm", nowMs = getNowMs(), queueEvent = true) {
+    if (!targetState || !Number.isFinite(amount) || amount <= 0) return targetState;
+    targetState.rightArm = clamp((Number.isFinite(targetState.rightArm) ? targetState.rightArm : 100) - amount);
+    if (queueEvent) {
+      const forced = eventKind === "force";
+      setStatusEventFromDamage(targetState, { arm: amount, forced }, nowMs);
+    }
+    return targetState;
+  }
 
   // 방의 선택지 목록. 잠긴 격벽은 강제 개방만 가능.
   function roomChoices(room) {
@@ -232,7 +363,12 @@
     if (room.id === "combat" && (choice.id === "push" || choice.id === "force")) {
       // 방은 아직 해결하지 않는다(전투 승리가 곧 성공). 선택지만 닫는다.
       state.pending = null;
-      if (choice.forced) applyChoiceCost(choice); // 강제는 사회적 비용을 지금 치른다.
+      if (choice.forced) {
+        const now = getNowMs();
+        applyChoiceCost(choice); // 강제는 사회적 비용을 지금 치른다.
+        applyRightArmDamage(state, RIGHT_ARM_DAMAGE.force, "force", now, false);
+        setStatusEventFromDamage(state, { arm: RIGHT_ARM_DAMAGE.force, forced: true }, now);
+      }
       state.mode = "combat";
       state.combatCtx = { roomId: room.id, forced: !!choice.forced };
       state.lastEvent = null;
@@ -244,7 +380,13 @@
     if (!state.visited.includes(room.id)) state.visited.push(room.id);
     state.pending = null;
 
+    const now = getNowMs();
+    let armDamage = 0;
     applyChoiceCost(choice);
+    if (choice.forced) {
+      armDamage += RIGHT_ARM_DAMAGE.force;
+      applyRightArmDamage(state, RIGHT_ARM_DAMAGE.force, "force", now, false);
+    }
 
     // 판정.
     const chance = choiceChance(room, choice);
@@ -259,17 +401,23 @@
       hp = Math.round(room.damage * 1.5 * choice.hpMod) + 12 + (choice.forced ? 4 : 0);
       mind = Math.round(room.stress * 1.5 * choice.mindMod) + 12 + (choice.forced ? 8 : 0);
     }
+    if (room.locked && !success) {
+      armDamage += RIGHT_ARM_DAMAGE.lockedFail;
+      applyRightArmDamage(state, RIGHT_ARM_DAMAGE.lockedFail, "locked-fail", now, false);
+    }
     state.integrity = clamp(state.integrity - hp);
     state.stability = clamp(state.stability - mind);
+    setStatusEventFromDamage(state, { hp, mind, arm: armDamage, forced: choice.forced }, now);
     // 결과판용: 상황별 아이 대사(성공/실패/강제 버킷) + 성공 시 이번에 얻은 보상(자리표시).
     const bucket = choice.forced ? "force" : success ? "success" : "fail";
     const line = (room.lines && room.lines[bucket]) || room.line;
     state.lastEvent = {
       roomId: room.id, choiceId: choice.id, chance, roll, success, hp, mind,
+      rightArm: armDamage,
       line, reward: success ? room.reward : null
     };
     state.log.unshift(
-      `${room.name} · ${choice.label} · ${success ? "성공" : "실패"} (확률 ${chance}% / 판정 ${roll}) · HP-${hp} 정신-${mind}`
+      `${room.name} · ${choice.label} · ${success ? "성공" : "실패"} (확률 ${chance}% / 판정 ${roll}) · HP-${hp} 정신-${mind}${armDamage ? ` 오른팔-${armDamage}` : ""}`
     );
 
     // 붕괴 판정 — 정신력이 먼저다.
@@ -318,6 +466,8 @@
     // 재출력: 맵 구조는 유지, 위치·진행만 초기화.
     state.integrity = hpCap;
     state.stability = mindCap;
+    state.rightArm = hpCap;
+    state.statusEvent = null;
     state.currentId = HOME_ID;
     state.visited = [HOME_ID];
     state.pending = null;
@@ -341,7 +491,10 @@
   function applyCombatHit(type) {
     if (state.mode !== "combat" || state.gameOver) return;
     const dmg = type === "contact" ? COMBAT.contactDamage : COMBAT.bulletDamage;
+    const now = getNowMs();
     state.integrity = clamp(state.integrity - dmg);
+    applyRightArmDamage(state, RIGHT_ARM_DAMAGE.combatHit, "combat-hit", now, false);
+    setStatusEventFromDamage(state, { hp: dmg, arm: RIGHT_ARM_DAMAGE.combatHit }, now);
     if (state.integrity <= 0) collapse("body"); // 전투 중 사망 = 신체 붕괴
   }
 
@@ -355,6 +508,7 @@
     addLoot(room.reward, ctx.forced ? FORCE.reward : PUSH.reward);
     const mind = Math.round(room.stress * 0.5) + (ctx.forced ? 8 : 0);
     state.stability = clamp(state.stability - mind);
+    setStatusEventFromDamage(state, { mind }, getNowMs());
     const bucket = ctx.forced ? "force" : "success";
     const line = (room.lines && room.lines[bucket]) || room.line;
     state.lastEvent = {
@@ -399,6 +553,7 @@
   function render() {
     renderWarmth();
     renderHud();
+    renderDaughterStatus();
     renderGrid();
     renderReticle();
     renderChoices();
@@ -450,6 +605,39 @@
       rp.textContent = state.reprints > 0 ? `재출력 ×${state.reprints}` : "";
       rp.classList.toggle("is-on", state.reprints > 0);
     }
+  }
+
+  function renderDaughterStatus() {
+    const panel = document.getElementById("daughterStatus");
+    if (!panel) return;
+    const now = getNowMs();
+    const status = getDaughterStatus(state, now);
+    panel.dataset.portrait = status.portraitKey;
+    panel.dataset.armStage = status.rightArmStage.key;
+
+    const portrait = document.getElementById("daughterPortrait");
+    if (portrait && portrait.getAttribute("src") !== status.portraitSrc) {
+      portrait.setAttribute("src", status.portraitSrc);
+    }
+    if (portrait) {
+      portrait.setAttribute("alt", `딸 상태 초상화 · ${status.portraitKey}`);
+    }
+
+    setText("rightArmState", status.rightArmStage.label);
+    setText("rightArmLine", status.rightArmStage.line);
+    setText("rightArmValue", `${status.rightArm} / 100`);
+
+    const arm = document.getElementById("rightArmCircuit");
+    if (arm) {
+      arm.dataset.stage = status.rightArmStage.key;
+      arm.style.setProperty("--arm-fill", `${status.rightArm}%`);
+    }
+    if (status.eventActive && state.statusEvent) scheduleStatusEventRefresh(state.statusEvent.until);
+  }
+
+  function setText(id, text) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
   }
 
   function setMeter(meterId, valId, v) {
@@ -778,64 +966,168 @@
 
   // ── 실시간 전투 (DOM 전용: rAF · 키상태맵 · 물리 · 충돌 · i-frame · 후딜) ──
   // 순수 결과(HP 변화/제압/사망)는 applyCombatHit / resolveCombatWin 로만 상태에 반영.
-  const CB = {
-    // 무대(로컬 좌표, px). 실제 표시 크기는 CSS 가 스케일.
-    w: 640, h: 260, floor: 210,
-    playerW: 26, playerH: 34, enemyW: 34, enemyH: 46,
-    gravity: 0.9, moveSpeed: 4.2, jumpV: -14,
-    iframeMs: 250,        // Shift 회피 무적(~0.25s)
-    // 반동 점프(대시 아님). systems.js 840/1180/1180/760·160ms 를 px/frame 스케일로.
-    recoilForce: 15,      // 조준 반대로 더해지는 반동 임펄스 (jump 14 보다 강한 발사감)
-    maxRecoilH: 21,       // 반동 수평 상한 (force/maxH ≈ 0.71, systems.js 비율)
-    maxRecoilUp: 21,      // 위로 상한 (= maxH)
-    maxRecoilFall: 14,    // 아래로 상한 (≈0.64×maxH)
-    recoilMs: 160,        // 반동 포즈 + 공격 판정 창 (0.16s)
-    controlLockMs: 100,   // 조작 잠금 (0.10s) — 이 동안 일반 이동이 vx 를 덮지 않음
-    bulletSpeed: 3.2, bulletR: 7, bulletEveryMs: 900, contactCooldownMs: 500
-  };
-  let combat = null;   // 실시간 전투 로컬 상태
+  let combat = null;
   let combatRAF = 0;
   const keys = Object.create(null);
+
+  function aabb(ax, ay, aw, ah, bx, by, bw, bh) {
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+  }
+  // Portable physics combat surface. This copies the main game's control
+  // interpretation and movement constants without importing the game runtime.
+  const COMBAT_PHYSICS = {
+    w: 480,
+    h: 270,
+    floor: 232,
+    playerW: 24,
+    playerH: 36,
+    enemyW: 32,
+    enemyH: 44,
+    runSpeed: 410,
+    sprintSpeed: 640,
+    sprintBuildTime: 0.26,
+    sprintDecayTime: 0.18,
+    sprintJumpCarryTime: 0.34,
+    sprintJumpMinSpeed: 540,
+    crouchHeight: 24,
+    crouchSpeedMultiplier: 0.45,
+    slideMinSpeed: 430,
+    slideDuration: 0.42,
+    slideFriction: 980,
+    slideSpeedMultiplier: 1.16,
+    slideJumpCarryTime: 0.36,
+    slideJumpMinSpeed: 690,
+    slideJumpSpeedMultiplier: 1.14,
+    groundAccel: 5200,
+    groundDecel: 6200,
+    airControl: 0.88,
+    airInertiaDecelMultiplier: 0.18,
+    airTurnDecelMultiplier: 0.52,
+    jumpVelocity: -920,
+    coyoteTime: 0.1,
+    jumpBuffer: 0.12,
+    jumpCutMultiplier: 0.45,
+    dashDistance: 124,
+    dashDuration: 0.095,
+    dashWindup: 0.035,
+    dashCarryWindow: 0.13,
+    dashCarrySpeedMultiplier: 0.58,
+    dashCooldown: 0.45,
+    recoilForce: 1250,
+    maxRecoilH: 1900,
+    maxRecoilUp: 1650,
+    maxRecoilFall: 720,
+    recoilShotTime: 0.16,
+    recoilSpinTime: 0.36,
+    shotStartOffset: 18,
+    shotRange: 540,
+    shotHitRadius: 44,
+    shotStaggerDamage: 25,
+    blastOffset: 72,
+    blastRadius: 112,
+    blastStaggerDamage: 25,
+    shotEffectTime: 0.12,
+    blastEffectTime: 0.18,
+    gravity: 2350,
+    contactCooldown: 0.5,
+    enemyPatrolSpeed: 46,
+  };
+  COMBAT_PHYSICS.dashSpeed = COMBAT_PHYSICS.dashDistance / COMBAT_PHYSICS.dashDuration;
+  COMBAT_PHYSICS.dashCarrySpeed = COMBAT_PHYSICS.dashSpeed * COMBAT_PHYSICS.dashCarrySpeedMultiplier;
+
+  function clampNumber(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function approach(cur, target, amt) {
+    return cur < target ? Math.min(cur + amt, target) : Math.max(cur - amt, target);
+  }
+
+  function createCombatState() {
+    return {
+      t: 0,
+      lastTs: null,
+      ended: false,
+      rightArmDamageQueued: 0,
+      player: {
+        x: 72,
+        y: COMBAT_PHYSICS.floor - COMBAT_PHYSICS.playerH,
+        width: COMBAT_PHYSICS.playerW,
+        height: COMBAT_PHYSICS.playerH,
+        standHeight: COMBAT_PHYSICS.playerH,
+        crouchHeight: COMBAT_PHYSICS.crouchHeight,
+        vx: 0,
+        vy: 0,
+        onGround: true,
+        wasOnGround: true,
+        facing: 1,
+        coyoteTimer: COMBAT_PHYSICS.coyoteTime,
+        jumpBufferTimer: 0,
+        dashWindupTimer: 0,
+        dashTimer: 0,
+        dashCarryTimer: 0,
+        dashCarrySpeed: 0,
+        dashCooldownTimer: 0,
+        dashAvailable: true,
+        dashVectorX: 1,
+        dashVectorY: 0,
+        sprintPrimed: false,
+        sprintActive: false,
+        sprintCharge: 0,
+        sprintDirection: 0,
+        sprintJumpCarryTimer: 0,
+        sprintJumpCarrySpeed: 0,
+        slideTimer: 0,
+        slideDirection: 0,
+        slideSpeed: 0,
+        recoilShotTimer: 0,
+        recoilSpinTimer: 0,
+        recoilMovementLocked: false,
+      },
+      enemy: {
+        x: 356,
+        y: COMBAT_PHYSICS.floor - COMBAT_PHYSICS.enemyH,
+        width: COMBAT_PHYSICS.enemyW,
+        height: COMBAT_PHYSICS.enemyH,
+        vx: -COMBAT_PHYSICS.enemyPatrolSpeed,
+        patrolLeft: 318,
+        patrolRight: 396,
+        stagger: COMBAT.enemyStagger,
+        hitFlashTimer: 0,
+        subdued: false,
+      },
+      platform: { x: 0, y: COMBAT_PHYSICS.floor, width: COMBAT_PHYSICS.w, height: 38 },
+      shots: [],
+      blasts: [],
+      input: {
+        jumpPressed: false,
+        jumpReleased: false,
+        dashPressed: false,
+        firePressed: false,
+        crouchPressed: false,
+      },
+      lastContactAt: -999,
+    };
+  }
 
   function combatEls() {
     return {
       overlay: document.getElementById("combatOverlay"),
       arena: document.getElementById("cbArena"),
-      scale: document.getElementById("cbScale"),
-      player: document.getElementById("cbPlayer"),
-      enemy: document.getElementById("cbEnemy"),
-      bullets: document.getElementById("cbBullets"),
-      stagger: document.getElementById("cbStaggerFill"),
-      prompt: document.getElementById("cbPrompt")
+      canvas: document.getElementById("cbCanvas"),
     };
-  }
-
-  // 640px 고정 스테이지를 실제 무대 폭에 맞춰 스케일.
-  function fitCombatScale() {
-    const el = combatEls();
-    if (!el.arena || !el.scale) return;
-    const w = el.arena.clientWidth || CB.w;
-    el.scale.style.setProperty("--cb-scale", (w / CB.w).toFixed(4));
   }
 
   function startCombat() {
     const el = combatEls();
-    if (!el.overlay) return; // headless
-    combat = {
-      px: 90, py: CB.floor - CB.playerH, vx: 0, vy: 0, onGround: true, facing: 1,
-      ex: CB.w - 150, ey: CB.floor - CB.enemyH,
-      stagger: COMBAT.enemyStagger,
-      iframeUntil: 0,
-      recoilUntil: 0, attackHitboxUntil: 0, controlLockUntil: 0, recoilDirX: 0, recoilDirY: 0, recoilHitThisShot: false,
-      lastBulletAt: 0, lastContactAt: 0,
-      bullets: [], subdued: false, t: 0
-    };
+    if (!el.overlay) return;
+    combat = createCombatState();
     for (const k in keys) delete keys[k];
     el.overlay.classList.add("is-on");
     el.overlay.setAttribute("aria-hidden", "false");
-    if (el.prompt) el.prompt.classList.remove("is-on");
-    if (el.bullets) el.bullets.replaceChildren();
-    fitCombatScale();
+    if (el.canvas) {
+      el.canvas.focus?.();
+    }
     combatRAF = requestAnimationFrame(combatTick);
   }
 
@@ -847,187 +1139,673 @@
     if (el.overlay) { el.overlay.classList.remove("is-on"); el.overlay.setAttribute("aria-hidden", "true"); }
   }
 
-  function onCombatKeydown(event) {
-    const k = event.key;
-    if (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === " " ||
-        k === "Shift" || k === "x" || k === "X" || k === "z" || k === "Z") {
-      event.preventDefault();
+  function setCombatKey(code, down) {
+    if (down && !keys[code]) {
+      if (code === "Space" || code === "KeyW" || code === "KeyZ") {
+        combat.input.jumpPressed = true;
+      }
+      if (code === "ShiftLeft" || code === "ShiftRight") {
+        combat.input.dashPressed = true;
+      }
+      if (code === "KeyX") {
+        combat.input.firePressed = true;
+      }
+      if (code === "ArrowDown" || code === "KeyS") {
+        combat.input.crouchPressed = true;
+      }
     }
-    // 제압 완료 후 Z = 그리드 복귀(방 성공 처리).
-    if (combat && combat.subdued && (k === "z" || k === "Z" || k === "Enter")) {
-      const el = combatEls();
-      stopCombat();
-      resolveCombatWin();
-      return;
-    }
-    if (!combat || combat.subdued) return;
-    const now = combat.t;
-    if (k === "Shift") { combat.iframeUntil = now + CB.iframeMs; return; }
-    if (k === "x" || k === "X") { startRecoil(now); return; }
-    keys[k] = true;
+    keys[code] = down;
   }
 
-  function onCombatKeyup(event) { keys[event.key] = false; }
+  function onCombatKeydown(event) {
+    if (!combat || combat.ended) return;
+    const code = event.code || event.key;
+    const handled = (
+      code === "ArrowLeft" || code === "ArrowRight" || code === "ArrowUp" || code === "ArrowDown" ||
+      code === "KeyA" || code === "KeyD" || code === "KeyW" || code === "KeyZ" ||
+      code === "KeyS" || code === "KeyX" ||
+      code === "Space" || code === "ShiftLeft" || code === "ShiftRight"
+    );
+    if (handled) event.preventDefault();
+    setCombatKey(code, true);
+  }
 
-  // ── 반동 점프 순수 수학(headless 검증용) ──────────────────────────────────
-  // 조준(shot) 방향을 정규화한 것의 '반대'. 화면 y는 위가 음수.
+  function onCombatKeyup(event) {
+    if (!combat) return;
+    const code = event.code || event.key;
+    if ((code === "Space" || code === "KeyW" || code === "KeyZ") && keys[code]) {
+      combat.input.jumpReleased = true;
+    }
+    keys[code] = false;
+  }
+
+  function getMoveAxis(inputKeys = keys) {
+    return (inputKeys.ArrowRight || inputKeys.KeyD ? 1 : 0) -
+      (inputKeys.ArrowLeft || inputKeys.KeyA ? 1 : 0);
+  }
+
+  function getArrowDirection(inputKeys = keys, fallbackFacing = 1) {
+    const left = inputKeys.ArrowLeft;
+    const right = inputKeys.ArrowRight;
+    const up = inputKeys.ArrowUp;
+    const down = inputKeys.ArrowDown;
+    const dirX = (right ? 1 : 0) - (left ? 1 : 0);
+    const dirY = (down ? 1 : 0) - (up ? 1 : 0);
+    return normalizeCombatVector(dirX, dirY, fallbackFacing || 1, 0);
+  }
+
+  function getCombatRecoilBodyDirection(inputKeys = keys, fallbackFacing = 1) {
+    return getArrowDirection(inputKeys, fallbackFacing);
+  }
+
+  function getKeyboardShotDirection(inputKeys = keys, fallbackFacing = 1) {
+    const bodyDir = getCombatRecoilBodyDirection(inputKeys, fallbackFacing);
+    return { x: -bodyDir.x + 0, y: -bodyDir.y + 0 };
+  }
+
+  function isCrouchHeld(inputKeys = keys) {
+    return Boolean(inputKeys.ArrowDown || inputKeys.KeyS);
+  }
+
+  function isSprintHeld(inputKeys = keys) {
+    return Boolean(inputKeys.ShiftLeft || inputKeys.ShiftRight);
+  }
+
+  function getCombatShotOrigin(player) {
+    return {
+      x: player.x + player.width * 0.5,
+      y: player.y + player.height * 0.45,
+    };
+  }
+
+  function normalizeCombatVector(x, y, fallbackX = 1, fallbackY = 0) {
+    const len = Math.hypot(x, y);
+    if (len < 0.001) return normalizeCombatVector(fallbackX, fallbackY, 1, 0);
+    return { x: x / len, y: y / len };
+  }
+
+  function getAimShotDirection(model, inputKeys = keys) {
+    const p = model.player;
+    return getKeyboardShotDirection(inputKeys, p.facing || 1);
+  }
+
   function recoilDirFor(shotX, shotY) {
     const len = Math.hypot(shotX, shotY) || 1;
-    // + 0 : -0 을 +0 으로 정규화(방향/부호 판정에 -0 이 새지 않게).
     return { x: -shotX / len + 0, y: -shotY / len + 0 };
   }
-  // 현재 속도에 반동 임펄스를 더하고 CB 상한으로 클램프한 결과(순수).
+
   function applyRecoilVelocity(vx, vy, shotX, shotY) {
     const r = recoilDirFor(shotX, shotY);
-    const nvx = Math.max(-CB.maxRecoilH, Math.min(CB.maxRecoilH, vx + r.x * CB.recoilForce));
-    const nvy = Math.max(-CB.maxRecoilUp, Math.min(CB.maxRecoilFall, vy + r.y * CB.recoilForce));
-    return { vx: nvx, vy: nvy };
+    return {
+      vx: clampNumber(vx + r.x * COMBAT_PHYSICS.recoilForce, -COMBAT_PHYSICS.maxRecoilH, COMBAT_PHYSICS.maxRecoilH),
+      vy: clampNumber(vy + r.y * COMBAT_PHYSICS.recoilForce, -COMBAT_PHYSICS.maxRecoilUp, COMBAT_PHYSICS.maxRecoilFall),
+    };
   }
 
-  // 반동 점프 — dash attack이 아니다. 조준의 반대로 몸이 튕기고 그 궤적이 공격.
-  function startRecoil(now) {
-    if (!combat) return;
-    if (now < combat.recoilUntil) return;                 // 반동 창 동안 재발사 금지(연타 방지)
-    // 조준(shot) 방향: 눌린 방향키, 없으면 바라보는 방향. 화면 y는 위가 음수.
-    let sx = (keys["ArrowRight"] ? 1 : 0) - (keys["ArrowLeft"] ? 1 : 0);
-    let syInput = (keys["ArrowUp"] ? 1 : 0) - (keys["ArrowDown"] ? 1 : 0); // 위 조준=+1
-    let sy = -syInput;                                    // 화면좌표: 위 조준 → shotY 음수
-    if (sx === 0 && sy === 0) sx = combat.facing;         // 기본: 바라보는 방향으로 쏨
-    const len = Math.hypot(sx, sy) || 1;
-    const shotX = sx / len, shotY = sy / len;
-    const recoilX = -shotX, recoilY = -shotY;             // 쏜 방향의 반대
-    combat.recoilDirX = recoilX; combat.recoilDirY = recoilY;
-    const v = applyRecoilVelocity(combat.vx, combat.vy, shotX, shotY); // 관성 유지(additive+clamp)
-    combat.vx = v.vx; combat.vy = v.vy;
-    combat.onGround = false;
-    combat.recoilUntil = now + CB.recoilMs;
-    combat.attackHitboxUntil = now + CB.recoilMs;
-    combat.controlLockUntil = now + CB.controlLockMs;
-    combat.recoilHitThisShot = false;
-    if (Math.abs(shotX) > 0.08) combat.facing = Math.sign(shotX);
+  function setCombatPlayerHeight(player, height) {
+    const next = clampNumber(height, 12, player.standHeight);
+    if (Math.abs(next - player.height) < 0.001) return;
+    const footY = player.y + player.height;
+    player.height = next;
+    player.y = footY - player.height;
+  }
+
+  function tryEnterCombatCrouch(player) {
+    if (!player.onGround || player.slideTimer > 0) return false;
+    setCombatPlayerHeight(player, player.crouchHeight);
+    return true;
+  }
+
+  function tryExitCombatCrouch(player) {
+    setCombatPlayerHeight(player, player.standHeight);
+    return true;
+  }
+
+  function clearCombatSlide(player) {
+    player.slideTimer = 0;
+    player.slideDirection = 0;
+    player.slideSpeed = 0;
+  }
+
+  function tryStartCombatSlide(player, moveAxis) {
+    if (!player.onGround || player.slideTimer > 0 || player.height !== player.standHeight) return false;
+    const speed = Math.abs(player.vx);
+    if (speed < COMBAT_PHYSICS.slideMinSpeed) return false;
+    const direction = Math.sign(player.vx) || Math.sign(moveAxis) || player.facing || 1;
+    setCombatPlayerHeight(player, player.crouchHeight);
+    player.slideDirection = direction;
+    player.slideTimer = COMBAT_PHYSICS.slideDuration;
+    player.slideSpeed = Math.max(speed, COMBAT_PHYSICS.slideMinSpeed) * COMBAT_PHYSICS.slideSpeedMultiplier;
+    player.vx = player.slideDirection * player.slideSpeed;
+    player.facing = player.slideDirection;
+    return true;
+  }
+
+  function updateCombatSlide(player, dt) {
+    if (player.slideTimer <= 0 || player.slideDirection === 0) return false;
+    player.slideTimer = Math.max(0, player.slideTimer - dt);
+    player.slideSpeed = Math.max(0, player.slideSpeed - COMBAT_PHYSICS.slideFriction * dt);
+    if (player.slideTimer === 0 || player.slideSpeed <= 0) {
+      clearCombatSlide(player);
+      return false;
+    }
+    player.vx = player.slideDirection * player.slideSpeed;
+    player.facing = player.slideDirection;
+    return true;
+  }
+
+  function getCombatSprintTargetSpeed(player, moveAxis, sprintHeld) {
+    if (!sprintHeld || moveAxis === 0 || player.height !== player.standHeight) {
+      return COMBAT_PHYSICS.runSpeed;
+    }
+    if (!player.onGround && player.sprintCharge <= 0) return COMBAT_PHYSICS.runSpeed;
+    return COMBAT_PHYSICS.runSpeed +
+      (COMBAT_PHYSICS.sprintSpeed - COMBAT_PHYSICS.runSpeed) * player.sprintCharge;
+  }
+
+  function armCombatSprintJumpCarry(player) {
+    const direction = Math.sign(player.vx) || player.facing || 1;
+    const speed = Math.max(Math.abs(player.vx), COMBAT_PHYSICS.sprintJumpMinSpeed);
+    player.sprintJumpCarryTimer = COMBAT_PHYSICS.sprintJumpCarryTime;
+    player.sprintJumpCarrySpeed = direction * speed;
+  }
+
+  function armCombatSlideJumpCarry(player) {
+    const direction = player.slideDirection || Math.sign(player.vx) || player.facing || 1;
+    const speed = Math.max(
+      Math.abs(player.vx),
+      Math.abs(player.slideSpeed),
+      COMBAT_PHYSICS.slideJumpMinSpeed
+    ) * COMBAT_PHYSICS.slideJumpSpeedMultiplier;
+    player.sprintJumpCarryTimer = COMBAT_PHYSICS.slideJumpCarryTime;
+    player.sprintJumpCarrySpeed = direction * speed;
+  }
+
+  function getSegmentRectHitT(x1, y1, x2, y2, rect, padding = 0) {
+    const minX = rect.x - padding;
+    const minY = rect.y - padding;
+    const maxX = rect.x + rect.width + padding;
+    const maxY = rect.y + rect.height + padding;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    let tMin = 0;
+    let tMax = 1;
+    const clip = (start, delta, min, max) => {
+      if (Math.abs(delta) < 0.000001) return start >= min && start <= max;
+      const inv = 1 / delta;
+      let a = (min - start) * inv;
+      let b = (max - start) * inv;
+      if (a > b) { const tmp = a; a = b; b = tmp; }
+      tMin = Math.max(tMin, a);
+      tMax = Math.min(tMax, b);
+      return tMin <= tMax;
+    };
+    if (!clip(x1, dx, minX, maxX) || !clip(y1, dy, minY, maxY)) return null;
+    return tMin >= 0 && tMin <= 1 ? tMin : null;
+  }
+
+  function getCombatBlastHit(blast, rect) {
+    const nearestX = clampNumber(blast.x, rect.x, rect.x + rect.width);
+    const nearestY = clampNumber(blast.y, rect.y, rect.y + rect.height);
+    const distance = Math.hypot(nearestX - blast.x, nearestY - blast.y);
+    if (distance > blast.radius) return null;
+    return {
+      nearestX,
+      nearestY,
+      distance,
+      falloff: clampNumber(1 - distance / Math.max(1, blast.radius), 0, 1),
+    };
+  }
+
+  function makeCombatShot(player, shotDir) {
+    const origin = getCombatShotOrigin(player);
+    return {
+      originX: origin.x,
+      originY: origin.y,
+      startX: origin.x + shotDir.x * COMBAT_PHYSICS.shotStartOffset,
+      startY: origin.y + shotDir.y * COMBAT_PHYSICS.shotStartOffset,
+      endX: origin.x + shotDir.x * COMBAT_PHYSICS.shotRange,
+      endY: origin.y + shotDir.y * COMBAT_PHYSICS.shotRange,
+      dirX: shotDir.x,
+      dirY: shotDir.y,
+      hitRadius: COMBAT_PHYSICS.shotHitRadius,
+      life: COMBAT_PHYSICS.shotEffectTime,
+      duration: COMBAT_PHYSICS.shotEffectTime,
+      hit: false,
+    };
+  }
+
+  function makeCombatBlast(player, shotDir) {
+    const origin = getCombatShotOrigin(player);
+    return {
+      x: origin.x + shotDir.x * COMBAT_PHYSICS.blastOffset,
+      y: origin.y + shotDir.y * COMBAT_PHYSICS.blastOffset,
+      originX: origin.x,
+      originY: origin.y,
+      dirX: shotDir.x,
+      dirY: shotDir.y,
+      radius: COMBAT_PHYSICS.blastRadius,
+      life: COMBAT_PHYSICS.blastEffectTime,
+      duration: COMBAT_PHYSICS.blastEffectTime,
+      hit: false,
+    };
+  }
+
+  function findCombatShotHit(shot, rect) {
+    const t = getSegmentRectHitT(
+      shot.startX,
+      shot.startY,
+      shot.endX,
+      shot.endY,
+      rect,
+      shot.hitRadius
+    );
+    if (t === null) return null;
+    return {
+      t,
+      x: shot.startX + (shot.endX - shot.startX) * t,
+      y: shot.startY + (shot.endY - shot.startY) * t,
+    };
+  }
+
+  function markCombatEnemyHit(model, source, amount) {
+    const e = model.enemy;
+    if (!e || e.subdued) return false;
+    e.stagger = Math.max(0, e.stagger - amount);
+    e.hitFlashTimer = Math.max(e.hitFlashTimer || 0, source === "blast" ? 0.2 : 0.16);
+    if (e.stagger <= 0) {
+      e.subdued = true;
+      model.ended = true;
+    }
+    return true;
+  }
+
+  function resolveCombatAttackHits(model, shot, blast) {
+    const e = model.enemy;
+    const hits = [];
+    const shotHit = findCombatShotHit(shot, e);
+    if (shotHit && markCombatEnemyHit(model, "shot", COMBAT_PHYSICS.shotStaggerDamage)) {
+      shot.hit = true;
+      shot.hitX = shotHit.x;
+      shot.hitY = shotHit.y;
+      hits.push({ source: "shot", ...shotHit });
+    }
+    const blastHit = getCombatBlastHit(blast, e);
+    if (blastHit && markCombatEnemyHit(model, "blast", COMBAT_PHYSICS.blastStaggerDamage)) {
+      blast.hit = true;
+      blast.hitX = blastHit.nearestX;
+      blast.hitY = blastHit.nearestY;
+      hits.push({ source: "blast", ...blastHit });
+    }
+    return hits;
+  }
+
+  function performCombatRecoilShot(model, shot) {
+    const p = model.player;
+    const requestedDir = shot || getAimShotDirection(model);
+    const dir = normalizeCombatVector(requestedDir.x, requestedDir.y, p.facing || 1, 0);
+    const shotEffect = makeCombatShot(p, dir);
+    const blastEffect = makeCombatBlast(p, dir);
+    const v = applyRecoilVelocity(p.vx, p.vy, dir.x, dir.y);
+    p.vx = v.vx;
+    p.vy = v.vy;
+    p.onGround = false;
+    p.coyoteTimer = 0;
+    p.jumpBufferTimer = 0;
+    p.recoilShotTimer = COMBAT_PHYSICS.recoilShotTime;
+    p.recoilSpinTimer = p.wasOnGround ? 0 : COMBAT_PHYSICS.recoilSpinTime;
+    p.recoilMovementLocked = true;
+    if (Math.abs(dir.x) > 0.08) p.facing = Math.sign(dir.x);
+    const hits = resolveCombatAttackHits(model, shotEffect, blastEffect);
+    model.shots.push(shotEffect);
+    model.blasts.push(blastEffect);
+    model.rightArmDamageQueued = (model.rightArmDamageQueued || 0) + RIGHT_ARM_DAMAGE.recoil;
+    return {
+      shotDir: { x: dir.x, y: dir.y },
+      recoilDir: recoilDirFor(dir.x, dir.y),
+      vx: p.vx,
+      vy: p.vy,
+      shot: shotEffect,
+      blast: blastEffect,
+      hits,
+    };
+  }
+
+  function startCombatDash(model, dirX, dirY = 0) {
+    const p = model.player;
+    const length = Math.max(0.001, Math.hypot(dirX, dirY));
+    const dashX = dirX / length;
+    const dashY = dirY / length;
+    p.dashAvailable = false;
+    p.dashCooldownTimer = COMBAT_PHYSICS.dashCooldown;
+    p.dashVectorX = dashX;
+    p.dashVectorY = dashY;
+    p.dashWindupTimer = COMBAT_PHYSICS.dashWindup;
+    p.dashTimer = 0;
+    p.dashCarryTimer = 0;
+    p.dashCarrySpeed = 0;
+    p.vx = 0;
+    p.vy = 0;
+    p.onGround = false;
+    p.coyoteTimer = 0;
+    p.jumpBufferTimer = 0;
+    if (Math.abs(dashX) > 0.08) p.facing = Math.sign(dashX);
+    clearCombatSlide(p);
+    tryExitCombatCrouch(p);
+  }
+
+  function updateCombatEnemy(model, dt) {
+    const e = model.enemy;
+    if (e.subdued) return;
+    e.x += e.vx * dt;
+    if (e.x < e.patrolLeft) { e.x = e.patrolLeft; e.vx = Math.abs(e.vx); }
+    if (e.x > e.patrolRight) { e.x = e.patrolRight; e.vx = -Math.abs(e.vx); }
+    e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
+  }
+
+  function resolveCombatPlayerCollisions(model, dt) {
+    const p = model.player;
+    const floor = model.platform.y;
+    const prevY = p.y;
+    p.onGround = false;
+    p.y += p.vy * dt;
+    if (p.vy >= 0 && prevY + p.height <= floor && p.y + p.height >= floor) {
+      p.y = floor - p.height;
+      p.vy = 0;
+      p.onGround = true;
+    }
+    p.x += p.vx * dt;
+    if (p.x < 0) { p.x = 0; p.vx = 0; }
+    if (p.x + p.width > COMBAT_PHYSICS.w) {
+      p.x = COMBAT_PHYSICS.w - p.width;
+      p.vx = 0;
+    }
+  }
+
+  function stepCombatPhysics(model, input = {}, rawDt = 0) {
+    const dt = Math.min(0.033, Math.max(0, rawDt));
+    if (!model || model.ended || model.enemy.subdued) return model;
+    const p = model.player;
+    model.t += dt;
+    p.wasOnGround = p.onGround;
+
+    if (p.onGround) p.coyoteTimer = COMBAT_PHYSICS.coyoteTime;
+    else p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
+    p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
+    p.recoilShotTimer = Math.max(0, p.recoilShotTimer - dt);
+    p.recoilSpinTimer = Math.max(0, p.recoilSpinTimer - dt);
+    p.dashCarryTimer = Math.max(0, p.dashCarryTimer - dt);
+    p.dashCooldownTimer = Math.max(0, p.dashCooldownTimer - dt);
+    p.sprintJumpCarryTimer = Math.max(0, p.sprintJumpCarryTimer - dt);
+    if (p.dashCarryTimer === 0) p.dashCarrySpeed = 0;
+    if (p.sprintJumpCarryTimer === 0) p.sprintJumpCarrySpeed = 0;
+    model.shots = model.shots.filter((shot) => {
+      shot.life = Math.max(0, shot.life - dt);
+      return shot.life > 0;
+    });
+    model.blasts = model.blasts.filter((blast) => {
+      blast.life = Math.max(0, blast.life - dt);
+      return blast.life > 0;
+    });
+
+    if (input.jumpPressed) p.jumpBufferTimer = COMBAT_PHYSICS.jumpBuffer;
+    if (input.firePressed) performCombatRecoilShot(model, input.shotDir);
+    if (model.enemy.subdued) return model;
+
+    const recoilMovementLocked = p.recoilShotTimer > 0 || p.recoilSpinTimer > 0;
+    p.recoilMovementLocked = recoilMovementLocked;
+    let moveAxis = recoilMovementLocked ? 0 : (Number(input.moveAxis) || 0);
+    let dashPressed = recoilMovementLocked ? false : Boolean(input.dashPressed);
+    const sprintHeld = recoilMovementLocked ? false : Boolean(input.sprintHeld);
+    const crouchHeld = recoilMovementLocked ? false : Boolean(input.crouchHeld);
+    const crouchPressed = recoilMovementLocked ? false : Boolean(input.crouchPressed);
+
+    if (p.onGround && p.dashCooldownTimer === 0) p.dashAvailable = true;
+    if ((dashPressed || sprintHeld) && !recoilMovementLocked) p.sprintPrimed = true;
+    const canBuildSprint = sprintHeld && p.sprintPrimed && moveAxis !== 0 && p.height === p.standHeight;
+    if (canBuildSprint) {
+      if (p.sprintDirection !== 0 && p.sprintDirection !== moveAxis) {
+        p.sprintCharge = Math.max(0, p.sprintCharge - dt * 5);
+      } else {
+        p.sprintCharge = clampNumber(p.sprintCharge + dt / COMBAT_PHYSICS.sprintBuildTime, 0, 1);
+      }
+      p.sprintDirection = moveAxis;
+    } else {
+      p.sprintCharge = clampNumber(p.sprintCharge - dt / COMBAT_PHYSICS.sprintDecayTime, 0, 1);
+      if (p.sprintCharge === 0) {
+        p.sprintDirection = 0;
+        if (!sprintHeld && p.dashTimer === 0) p.sprintPrimed = false;
+      }
+    }
+    p.sprintActive = p.sprintCharge > 0.12 && moveAxis !== 0 && p.height === p.standHeight;
+
+    if (crouchPressed && p.onGround && p.dashTimer === 0 && p.dashWindupTimer === 0) {
+      tryStartCombatSlide(p, moveAxis);
+    }
+
+    if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0 && (p.height === p.standHeight || p.slideTimer > 0)) {
+      const slideJumping = p.slideTimer > 0;
+      if (slideJumping) {
+        armCombatSlideJumpCarry(p);
+        clearCombatSlide(p);
+        tryExitCombatCrouch(p);
+      } else if (p.sprintCharge >= 0.55 && Math.abs(p.vx) >= COMBAT_PHYSICS.runSpeed * 0.92) {
+        armCombatSprintJumpCarry(p);
+      }
+      p.vy = COMBAT_PHYSICS.jumpVelocity;
+      p.onGround = false;
+      p.coyoteTimer = 0;
+      p.jumpBufferTimer = 0;
+    }
+    if (input.jumpReleased && p.vy < 0) {
+      p.vy *= COMBAT_PHYSICS.jumpCutMultiplier;
+    }
+
+    if (
+      dashPressed &&
+      p.dashAvailable &&
+      p.dashCooldownTimer === 0 &&
+      p.dashWindupTimer === 0 &&
+      p.dashTimer === 0 &&
+      p.height === p.standHeight
+    ) {
+      if (p.onGround) {
+        startCombatDash(model, Math.sign(moveAxis) || p.facing || 1, 0);
+      } else {
+        const dashDir = input.dashDir || { x: p.facing || 1, y: 0 };
+        startCombatDash(model, dashDir.x, dashDir.y);
+      }
+    }
+
+    let skipHorizontal = false;
+    let skipGravity = false;
+    if (p.dashWindupTimer > 0) {
+      p.dashWindupTimer = Math.max(0, p.dashWindupTimer - dt);
+      p.vx = 0;
+      p.vy = 0;
+      skipHorizontal = true;
+      skipGravity = true;
+      if (p.dashWindupTimer === 0) p.dashTimer = COMBAT_PHYSICS.dashDuration;
+    } else if (p.dashTimer > 0) {
+      p.dashTimer = Math.max(0, p.dashTimer - dt);
+      p.vx = COMBAT_PHYSICS.dashSpeed * p.dashVectorX;
+      p.vy = COMBAT_PHYSICS.dashSpeed * p.dashVectorY;
+      skipHorizontal = true;
+      skipGravity = true;
+      if (p.dashTimer === 0 && p.dashVectorX !== 0) {
+        p.dashCarryTimer = COMBAT_PHYSICS.dashCarryWindow;
+        p.dashCarrySpeed = COMBAT_PHYSICS.dashCarrySpeed * p.dashVectorX;
+      }
+    } else if (p.slideTimer > 0 && p.onGround && updateCombatSlide(p, dt)) {
+      skipHorizontal = true;
+    }
+
+    if (!skipHorizontal) {
+      const baseTargetSpeed = p.height === p.crouchHeight && p.onGround
+        ? moveAxis * COMBAT_PHYSICS.runSpeed * COMBAT_PHYSICS.crouchSpeedMultiplier
+        : moveAxis * getCombatSprintTargetSpeed(p, moveAxis, sprintHeld && p.sprintPrimed);
+      const target = p.sprintJumpCarryTimer > 0 && moveAxis !== 0
+        ? moveAxis * Math.max(Math.abs(baseTargetSpeed), Math.abs(p.sprintJumpCarrySpeed))
+        : baseTargetSpeed;
+      const accel = p.onGround ? COMBAT_PHYSICS.groundAccel : COMBAT_PHYSICS.groundAccel * COMBAT_PHYSICS.airControl;
+      const decel = p.onGround ? COMBAT_PHYSICS.groundDecel : COMBAT_PHYSICS.groundDecel * COMBAT_PHYSICS.airControl;
+      const currentDirection = Math.sign(p.vx);
+      const targetDirection = Math.sign(target);
+      const preservingAirInertia = !p.onGround &&
+        Math.abs(p.vx) > Math.abs(target) &&
+        (moveAxis === 0 || currentDirection === targetDirection);
+      const reversingAirDirection = !p.onGround &&
+        moveAxis !== 0 && currentDirection !== 0 &&
+        targetDirection !== 0 && currentDirection !== targetDirection;
+      let rate = moveAxis !== 0 ? accel : decel;
+      if (preservingAirInertia) rate = decel * COMBAT_PHYSICS.airInertiaDecelMultiplier;
+      else if (reversingAirDirection) rate = decel * COMBAT_PHYSICS.airTurnDecelMultiplier;
+      p.vx = approach(p.vx, target, rate * dt);
+
+      if (
+        p.onGround &&
+        p.dashCarryTimer > 0 &&
+        p.dashCarrySpeed !== 0 &&
+        (moveAxis === 0 || Math.sign(moveAxis) === Math.sign(p.dashCarrySpeed)) &&
+        Math.abs(p.vx) < Math.abs(p.dashCarrySpeed)
+      ) {
+        p.vx = approach(p.vx, p.dashCarrySpeed, COMBAT_PHYSICS.groundAccel * 1.2 * dt);
+      }
+      if (
+        !p.onGround &&
+        p.sprintJumpCarryTimer > 0 &&
+        p.sprintJumpCarrySpeed !== 0 &&
+        (moveAxis === 0 || Math.sign(moveAxis) === Math.sign(p.sprintJumpCarrySpeed)) &&
+        Math.abs(p.vx) < Math.abs(p.sprintJumpCarrySpeed)
+      ) {
+        p.vx = approach(p.vx, p.sprintJumpCarrySpeed, COMBAT_PHYSICS.groundAccel * COMBAT_PHYSICS.airControl * 1.25 * dt);
+      }
+      if (moveAxis !== 0) p.facing = Math.sign(moveAxis);
+    }
+
+    if (!skipGravity) p.vy += COMBAT_PHYSICS.gravity * dt;
+    resolveCombatPlayerCollisions(model, dt);
+    updateCombatEnemy(model, dt);
+
+    if (p.onGround) {
+      p.dashAvailable = p.dashCooldownTimer === 0;
+      p.recoilSpinTimer = 0;
+      if (p.slideTimer <= 0) {
+        if (crouchHeld) tryEnterCombatCrouch(p);
+        else tryExitCombatCrouch(p);
+      }
+    } else if (p.slideTimer > 0) {
+      clearCombatSlide(p);
+      tryExitCombatCrouch(p);
+    }
+
+    if (model.t - model.lastContactAt > COMBAT_PHYSICS.contactCooldown &&
+        aabb(p.x, p.y, p.width, p.height, model.enemy.x, model.enemy.y, model.enemy.width, model.enemy.height)) {
+      model.lastContactAt = model.t;
+      if (input.applyHit === true) applyCombatHit("contact");
+    }
+    return model;
   }
 
   function combatTick(ts) {
     if (!combat) return;
     if (combat.lastTs == null) combat.lastTs = ts;
-    const dt = Math.min(48, ts - combat.lastTs);
+    const dt = Math.min(0.033, Math.max(0, (ts - combat.lastTs) / 1000));
     combat.lastTs = ts;
-    combat.t += dt;
-    stepCombat(dt);
+    const frameInput = {
+      moveAxis: getMoveAxis(keys),
+      jumpPressed: combat.input.jumpPressed,
+      jumpReleased: combat.input.jumpReleased,
+      dashPressed: combat.input.dashPressed,
+      firePressed: combat.input.firePressed,
+      crouchPressed: combat.input.crouchPressed,
+      crouchHeld: isCrouchHeld(keys),
+      sprintHeld: isSprintHeld(keys),
+      dashDir: getArrowDirection(keys, combat.player.facing || 1),
+      shotDir: getAimShotDirection(combat, keys),
+      applyHit: true,
+    };
+    stepCombatPhysics(combat, frameInput, dt);
+    if (combat && combat.rightArmDamageQueued > 0) {
+      const armDamage = combat.rightArmDamageQueued;
+      const now = getNowMs();
+      combat.rightArmDamageQueued = 0;
+      applyRightArmDamage(state, armDamage, "recoil", now, false);
+      setStatusEventFromDamage(state, { arm: armDamage }, now);
+      renderDaughterStatus();
+    }
+    combat.input.jumpPressed = false;
+    combat.input.jumpReleased = false;
+    combat.input.dashPressed = false;
+    combat.input.firePressed = false;
+    combat.input.crouchPressed = false;
     drawCombat();
+    if (combat?.enemy?.subdued) {
+      stopCombat();
+      resolveCombatWin();
+      return;
+    }
     if (state.mode === "combat" && !state.gameOver) combatRAF = requestAnimationFrame(combatTick);
     else combatRAF = 0;
   }
 
-  function aabb(ax, ay, aw, ah, bx, by, bw, bh) {
-    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
-  }
-
-  function stepCombat(dt) {
-    if (combat.subdued) return; // 제압 후엔 물리·탄막 정지, Z 대기.
-    const now = combat.t;
-    const controlLocked = now < combat.controlLockUntil;
-    const attacking = now < combat.attackHitboxUntil;
-
-    // 좌우 이동 / 반동 관성. 조작 잠금 중엔 입력으로 반동 속도를 덮지 않는다(관성 유지). systems.js:10546
-    if (!controlLocked) {
-      const mv = (keys["ArrowRight"] ? 1 : 0) - (keys["ArrowLeft"] ? 1 : 0);
-      if (mv !== 0) combat.facing = mv;
-      if (Math.abs(combat.vx) > CB.moveSpeed + 0.01) {
-        // 반동 관성이 남음 → 즉시 덮지 않고 약한 공중 제어 + 서서히 감쇠.
-        combat.vx += mv * 0.5;
-        combat.vx *= combat.onGround ? 0.86 : 0.985;
-        combat.vx = Math.max(-CB.maxRecoilH, Math.min(CB.maxRecoilH, combat.vx));
-      } else {
-        combat.vx = mv * CB.moveSpeed;
-      }
-    }
-
-    // 점프(잠금 중 금지).
-    if (!controlLocked && (keys["ArrowUp"] || keys[" "]) && combat.onGround) {
-      combat.vy = CB.jumpV; combat.onGround = false;
-    }
-
-    // 중력·적분.
-    combat.vy += CB.gravity;
-    combat.px += combat.vx;
-    combat.py += combat.vy;
-    if (combat.px < 8) combat.px = 8;
-    if (combat.px > CB.w - CB.playerW - 8) combat.px = CB.w - CB.playerW - 8;
-    if (combat.py >= CB.floor - CB.playerH) { combat.py = CB.floor - CB.playerH; combat.vy = 0; combat.onGround = true; }
-
-    const invuln = now < combat.iframeUntil;
-
-    // 반동 궤적 = 공격. 공격 창 동안 몸이 적과 겹치면 제압(반동 1회당 1히트).
-    if (attacking && !combat.recoilHitThisShot &&
-        aabb(combat.px, combat.py, CB.playerW, CB.playerH, combat.ex, combat.ey, CB.enemyW, CB.enemyH)) {
-      combat.recoilHitThisShot = true;
-      combat.stagger -= COMBAT.reboundAttackDamage;
-      combat.hitFlashUntil = now + 140;
-      if (combat.stagger <= 0) { combat.stagger = 0; subdue(); return; }
-    }
-
-    // 적 접촉 피해 — 반동 공격 중이 아닐 때만, 쿨다운·i-frame 존중.
-    if (!attacking && !invuln && now - combat.lastContactAt > CB.contactCooldownMs &&
-        aabb(combat.px, combat.py, CB.playerW, CB.playerH, combat.ex, combat.ey, CB.enemyW, CB.enemyH)) {
-      combat.lastContactAt = now;
-      applyCombatHit("contact");
-      if (state.gameOver) return;
-    }
-
-    // 적 탄막 발사.
-    if (now - combat.lastBulletAt > CB.bulletEveryMs) {
-      combat.lastBulletAt = now;
-      const cy = combat.ey + CB.enemyH * 0.4;
-      const dx = (combat.px + CB.playerW / 2) - (combat.ex);
-      const dy = (combat.py + CB.playerH / 2) - cy;
-      const len = Math.hypot(dx, dy) || 1;
-      combat.bullets.push({ x: combat.ex, y: cy, vx: (dx / len) * CB.bulletSpeed, vy: (dy / len) * CB.bulletSpeed });
-    }
-
-    // 탄막 이동·충돌.
-    for (let i = combat.bullets.length - 1; i >= 0; i--) {
-      const b = combat.bullets[i];
-      b.x += b.vx; b.y += b.vy;
-      if (b.x < -20 || b.x > CB.w + 20 || b.y < -20 || b.y > CB.h + 20) { combat.bullets.splice(i, 1); continue; }
-      if (aabb(combat.px, combat.py, CB.playerW, CB.playerH, b.x - CB.bulletR, b.y - CB.bulletR, CB.bulletR * 2, CB.bulletR * 2)) {
-        combat.bullets.splice(i, 1);
-        if (!invuln) { applyCombatHit("bullet"); if (state.gameOver) return; }
-      }
-    }
-  }
-
-  function subdue() {
-    combat.subdued = true;
-    combat.bullets = [];
-    const el = combatEls();
-    if (el.prompt) { el.prompt.textContent = "제압 · Z 복귀"; el.prompt.classList.add("is-on"); }
-  }
-
   function drawCombat() {
     const el = combatEls();
-    if (!el.overlay) return;
-    fitCombatScale();
-    const now = combat.t;
-    const invuln = now < combat.iframeUntil;
-    const recoiling = now < combat.recoilUntil;
-    if (el.player) {
-      el.player.style.transform = `translate(${combat.px}px, ${combat.py}px)`;
-      el.player.classList.toggle("is-invuln", invuln);
-      el.player.classList.toggle("is-recoil", recoiling);
+    if (!el.overlay || !el.canvas || !combat) return;
+    const ctx = el.canvas.getContext("2d");
+    const p = combat.player;
+    const e = combat.enemy;
+    ctx.clearRect(0, 0, COMBAT_PHYSICS.w, COMBAT_PHYSICS.h);
+    ctx.fillStyle = "#071013";
+    ctx.fillRect(0, 0, COMBAT_PHYSICS.w, COMBAT_PHYSICS.h);
+    ctx.fillStyle = "rgba(120,198,201,0.06)";
+    for (let x = 0; x < COMBAT_PHYSICS.w; x += 24) ctx.fillRect(x, 0, 1, COMBAT_PHYSICS.h);
+    for (let y = 0; y < COMBAT_PHYSICS.h; y += 18) ctx.fillRect(0, y, COMBAT_PHYSICS.w, 1);
+
+    ctx.fillStyle = "rgba(120,198,201,0.22)";
+    ctx.fillRect(0, combat.platform.y, COMBAT_PHYSICS.w, 2);
+    ctx.fillStyle = "rgba(84,105,123,0.28)";
+    ctx.fillRect(0, combat.platform.y + 2, COMBAT_PHYSICS.w, COMBAT_PHYSICS.h - combat.platform.y);
+
+    for (const blast of combat.blasts) {
+      const alpha = clampNumber(blast.life / Math.max(0.001, blast.duration), 0, 1);
+      ctx.strokeStyle = `rgba(255,214,186,${0.16 + alpha * 0.42})`;
+      ctx.fillStyle = `rgba(255,214,186,${0.03 + alpha * 0.08})`;
+      ctx.lineWidth = blast.hit ? 2 : 1;
+      ctx.beginPath();
+      ctx.arc(blast.x, blast.y, blast.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     }
-    if (el.enemy) {
-      el.enemy.style.transform = `translate(${combat.ex}px, ${combat.ey}px)`;
-      el.enemy.classList.toggle("is-hit", now < (combat.hitFlashUntil || 0));
-      el.enemy.classList.toggle("is-subdued", combat.subdued);
+    for (const shot of combat.shots) {
+      const alpha = clampNumber(shot.life / Math.max(0.001, shot.duration), 0, 1);
+      ctx.strokeStyle = `rgba(245,248,251,${0.24 + alpha * 0.58})`;
+      ctx.lineWidth = shot.hit ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(shot.startX, shot.startY);
+      ctx.lineTo(shot.hit ? shot.hitX : shot.endX, shot.hit ? shot.hitY : shot.endY);
+      ctx.stroke();
     }
-    if (el.stagger) el.stagger.style.width = Math.max(0, (combat.stagger / COMBAT.enemyStagger) * 100) + "%";
-    if (el.bullets) {
-      // 재사용 없이 매 프레임 재구성(탄막 수가 적어 충분).
-      const frag = [];
-      for (const b of combat.bullets) frag.push(`<span class="cb-bullet" style="transform:translate(${b.x - CB.bulletR}px,${b.y - CB.bulletR}px)"></span>`);
-      el.bullets.innerHTML = frag.join("");
-    }
+
+    const aim = getAimShotDirection(combat, keys);
+    const cx = p.x + p.width * 0.5;
+    const cy = p.y + p.height * 0.45;
+    ctx.strokeStyle = "rgba(203,182,164,0.48)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + aim.x * 58, cy + aim.y * 58);
+    ctx.stroke();
+
+    ctx.fillStyle = e.subdued ? "rgba(111,130,136,0.55)" : e.hitFlashTimer > 0 ? "#f0a09c" : "#d46a66";
+    ctx.fillRect(e.x, e.y, e.width, e.height);
+    ctx.fillStyle = p.recoilMovementLocked ? "#cbb6a4" : "#78c6c9";
+    ctx.fillRect(p.x, p.y, p.width, p.height);
+
+    ctx.strokeStyle = "rgba(214,173,98,0.72)";
+    ctx.strokeRect(10, 10, COMBAT_PHYSICS.w - 20, 6);
+    ctx.fillStyle = "rgba(214,173,98,0.78)";
+    ctx.fillRect(11, 11, (COMBAT_PHYSICS.w - 22) * (e.stagger / COMBAT.enemyStagger), 4);
   }
 
   function nudgeReticle(dx, dy) {
@@ -1057,6 +1835,10 @@
     ROOMS, INITIAL_STATE, HOME_ID,
     clone, roomById, roomAt, isAdjacent, canEnter, canForce, canSelectRoom, depthOf, roomChoices,
     createState: () => clone(INITIAL_STATE),
+    getDaughterStatus,
+    getPortraitKey,
+    getRightArmStage,
+    applyRightArmDamage,
     // 안개 공개 규칙 조회(inputState 기준). 진입한 방을 해결하기 전엔 그 이웃이 가려진다.
     isRevealed: (inputState, roomId) => {
       const prev = state; state = clone(inputState);
@@ -1091,8 +1873,25 @@
     recoilDirFor: (shotX, shotY) => recoilDirFor(shotX, shotY),
     // 현재 속도에 반동 임펄스를 더하고 CB 상한으로 클램프한 결과.
     applyRecoilVelocity: (vx, vy, shotX, shotY) => applyRecoilVelocity(vx, vy, shotX, shotY),
-    // 반동 튜닝값(테스트 클램프 검증용).
-    combatTuning: { recoilForce: CB.recoilForce, maxRecoilH: CB.maxRecoilH, maxRecoilUp: CB.maxRecoilUp, maxRecoilFall: CB.maxRecoilFall }
+    approach,
+    createCombatState,
+    performCombatRecoilShot,
+    startCombatDash,
+    stepCombatPhysics,
+    getArrowDirection,
+    getCombatRecoilBodyDirection,
+    getKeyboardShotDirection,
+    findCombatShotHit,
+    getCombatBlastHit,
+    resolveCombatAttackHits,
+    getCombatShotOrigin,
+    // 반동/이동 튜닝값(테스트 검증용).
+    combatTuning: {
+      ...COMBAT_PHYSICS,
+      maxRecoilH: COMBAT_PHYSICS.maxRecoilH,
+      maxRecoilUp: COMBAT_PHYSICS.maxRecoilUp,
+      maxRecoilFall: COMBAT_PHYSICS.maxRecoilFall
+    }
   };
 
   globalThis.SignalResidue = api;
