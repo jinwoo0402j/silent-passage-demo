@@ -1620,7 +1620,26 @@
     body.className = "loc-hub";
     const focusEls = []; // ↑↓ 네비 순서 = 눈에 보이는 DOM 순서
 
+    // 장소 상호작용이 맨 위, NPC 목록은 그 아래. focusEls 도 이 순서(↑↓ = 화면 순서).
     const present = room ? npcsInRoom(room.id) : [];
+    if (roomEntries.length > 0) {
+      const section = document.createElement("div");
+      section.className = "loc-section";
+      const label = document.createElement("span");
+      label.className = "loc-section-label";
+      label.textContent = "장소 조사";
+      section.append(label);
+      const strip = document.createElement("div");
+      strip.className = "rp-actions";
+      roomEntries.forEach((entry) => {
+        const chip = actionChip(entry);
+        strip.append(chip);
+        focusEls.push(chip);
+      });
+      section.append(strip);
+      body.append(section);
+    }
+
     if (present.length > 0) {
       const section = document.createElement("div");
       section.className = "loc-section";
@@ -1631,10 +1650,17 @@
       present.forEach((npc) => {
         const card = document.createElement("div");
         card.className = "loc-card";
+        const head = document.createElement("div");
+        head.className = "loc-card-head";
+        const icon = document.createElement("span");
+        icon.className = "loc-npc-icon";
+        icon.setAttribute("aria-hidden", "true");
+        head.append(icon);
         const name = document.createElement("b");
         name.className = "loc-card-name";
         name.textContent = npc.name;
-        card.append(name);
+        head.append(name);
+        card.append(head);
         if (npc.desc) {
           const desc = document.createElement("span");
           desc.className = "loc-card-desc";
@@ -1651,24 +1677,6 @@
         card.append(strip);
         section.append(card);
       });
-      body.append(section);
-    }
-
-    if (roomEntries.length > 0) {
-      const section = document.createElement("div");
-      section.className = "loc-section";
-      const label = document.createElement("span");
-      label.className = "loc-section-label";
-      label.textContent = "장소 조사";
-      section.append(label);
-      const strip = document.createElement("div");
-      strip.className = "rp-actions";
-      roomEntries.forEach((entry) => {
-        const chip = actionChip(entry);
-        strip.append(chip);
-        focusEls.push(chip);
-      });
-      section.append(strip);
       body.append(section);
     }
 

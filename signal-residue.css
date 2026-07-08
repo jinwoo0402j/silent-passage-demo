@@ -270,6 +270,27 @@ body {
   border-radius: 4px;
   background: rgba(120, 198, 201, 0.04);
 }
+.loc-card-head { display: flex; align-items: center; gap: 7px; }
+/* NPC 사람 실루엣 — 머리(원) + 어깨(반원), 인광색. */
+.loc-npc-icon { position: relative; width: 14px; height: 14px; flex: none; }
+.loc-npc-icon::before {
+  content: "";
+  position: absolute;
+  top: 1px; left: 50%;
+  width: 6px; height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--live);
+}
+.loc-npc-icon::after {
+  content: "";
+  position: absolute;
+  bottom: 0; left: 50%;
+  width: 12px; height: 6px;
+  margin-left: -6px;
+  border-radius: 6px 6px 0 0;
+  background: var(--live);
+}
 .loc-card-name {
   font: 700 12px/1.2 "Segoe UI", "Malgun Gothic", Arial, sans-serif;
   color: var(--text);
